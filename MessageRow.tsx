@@ -92,7 +92,7 @@ export function MessageRow({m,insert,decide,openInApp,openText,openImage}:{m:Mes
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
     {visible&&<div className="gb-bubble gb-bubble-open" role="button" tabIndex={0} title="Open message"
-      onClick={e=>{if((e.target as HTMLElement).closest('a'))return;openText?.(visible);}}
+      onClick={e=>{if((e.target as HTMLElement).closest('a'))return;if((window.getSelection()?.toString()??'').trim())return;openText?.(visible);}}
       onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}}>{linkedText(visible)}</div>}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}

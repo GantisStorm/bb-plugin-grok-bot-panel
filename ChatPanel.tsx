@@ -335,6 +335,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>:<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
           {viewer.src&&<a href={viewer.src} target="_blank" rel="noopener noreferrer">Open original</a>}
+          {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
       </div>
