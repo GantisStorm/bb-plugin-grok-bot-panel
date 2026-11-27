@@ -74,6 +74,9 @@ async function current(signal: AbortSignal) {
 
 // Files staged from the panel live in the host temp dir until they finish uploading.
 const uploads = new Map<string, { botId: string; name: string; file: string; sizeBytes: number; received: number }>();
+// Signed asset URLs last 15 minutes. Reuse one until it is nearly stale; otherwise every
+// transcript poll would swap the src and restart whatever the user is watching.
+const mediaCache = new Map<string, { url: string; contentType?: string; expiresAtMs: number }>();
 const stagedFile = (id: string) => join(tmpdir(), `grok-bot-panel-${id}`);
 
 export default experimental_defineHostEntry({
@@ -104,13 +107,28 @@ export default experimental_defineHostEntry({
       const { entries: raw, activity } = await entries(session, botId, limit ?? 200, root, signal);
       const rows = messages({ target: { name }, transcript: { entries: raw } }) as (ReturnType<typeof messages>[number] & { attachment?: { path?: string } })[];
       const paths = [...new Set(rows.flatMap(row => row.attachment?.path ? [row.attachment.path] : []))];
-      const media = paths.length ? await attachmentReads(session, botId, paths, signal).catch(() => new Map()) : new Map();
+      const now = Date.now();
+      const fresh = paths.filter(path => {
+        const hit = mediaCache.get(botId + '\0' + path);
+        return !hit || (hit.expiresAtMs && hit.expiresAtMs - now < 60000);
+      });
+      if (fresh.length) {
+        const resolved = await attachmentReads(session, botId, fresh, signal).catch(() => new Map());
+        for (const [path, media] of resolved) {
+          mediaCache.set(botId + '\0' + path, { url: media.url, ...(media.contentType ? { contentType: media.contentType } : {}), expiresAtMs: media.expiresAtMs ?? now + 10 * 60_000 });
+        }
+      }
+      const media = new Map<string, { url: string; contentType?: string; expiresAtMs: number }>();
+      for (const path of paths) {
+        const hit = mediaCache.get(botId + '\0' + path);
+        if (hit) media.set(path, { url: hit.url, ...(hit.contentType ? { contentType: hit.contentType } : {}), expiresAtMs: hit.expiresAtMs });
+      }
       return {
         rows: rows.map(row => {
           if (!row.attachment?.path) return row;
           const { path, ...rest } = row.attachment;
           const hit = media.get(path);
-          return { ...row, attachment: { ...rest, ...(hit ? { url: hit.url, ...(hit.contentType ? { contentType: hit.contentType } : {}) } : {}) } };
+          return { ...row, attachment: { ...rest, ...(hit ? { url: hit.url, expiresAtMs: hit.expiresAtMs, ...(hit.contentType ? { contentType: hit.contentType } : {}) } : {}) } };
         }),
         activity,
       };

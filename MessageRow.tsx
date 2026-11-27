@@ -72,27 +72,31 @@ function ApprovalCard({m,decide}:{m:Message;decide?:(m:Message,d:'accept'|'decli
     </div>
   </article>;
 }
-export function MessageRow({m,insert,decide,openInApp}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openInApp?:()=>void}) {
+function Media({a,openInApp,openImage}:{a:NonNullable<Message['attachment']>;openInApp?:()=>void;openImage?:(src:string,alt:string)=>void}) {
+  const [failed,setFailed]=useState(false);
+  const url=a.url?.startsWith('https://')?a.url:undefined;
+  if(url&&!failed&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy" onError={()=>setFailed(true)} role="button" tabIndex={0} title="Open image" onClick={()=>openImage?.(url,a.alt??a.name)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openImage?.(url,a.alt??a.name);}}}/><figcaption>{a.name}</figcaption></figure>;
+  if(url&&!failed&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
+  if(url&&!failed&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata" onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
+  return <button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${a.name} in Grok Bot`}>
+    <span className="gb-attach-kind" aria-hidden="true">{a.kind==='video'?'▶':a.kind==='audio'?'♪':'▤'}</span>
+    <span className="gb-attach-body">
+      <strong>{a.name}</strong>
+      {a.alt&&<small>{a.alt}</small>}
+      <small className="gb-attach-note">{failed&&url?'Preview unavailable · ':'Open in Grok Bot'}</small>
+    </span>
+  </button>;
+}
+export function MessageRow({m,insert,decide,openInApp,openText,openImage}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openInApp?:()=>void;openText?:(text:string)=>void;openImage?:(src:string,alt:string)=>void}) {
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
-    {visible&&<div className="gb-bubble">{linkedText(visible)}</div>}
+    {visible&&<div className="gb-bubble gb-bubble-open" role="button" tabIndex={0} title="Open message"
+      onClick={e=>{if((e.target as HTMLElement).closest('a'))return;openText?.(visible);}}
+      onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}}>{linkedText(visible)}</div>}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
-    {m.attachment&&(()=>{
-      const a=m.attachment, url=a.url?.startsWith('https://')?a.url:undefined;
-      if(url&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy"/><figcaption>{a.name}</figcaption></figure>;
-      if(url&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline/><figcaption>{a.name}</figcaption></figure>;
-      if(url&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata"/><figcaption>{a.name}</figcaption></figure>;
-      return <button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${a.name} in Grok Bot`}>
-        <span className="gb-attach-kind" aria-hidden="true">{a.kind==='video'?'▶':a.kind==='audio'?'♪':'▤'}</span>
-        <span className="gb-attach-body">
-          <strong>{a.name}</strong>
-          {a.alt&&<small>{a.alt}</small>}
-          <small className="gb-attach-note">Open in Grok Bot</small>
-        </span>
-      </button>;
-    })()}
+    {m.attachment&&<Media a={m.attachment} openInApp={openInApp} openImage={openImage}/>}
     {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
   </div>;
 }

@@ -565,7 +565,7 @@ export async function uploadAttachment(session: Session, botId: string, file: { 
   }
 }
 
-export type AttachmentMedia = { url: string; contentType?: string };
+export type AttachmentMedia = { url: string; contentType?: string; expiresAtMs?: number };
 
 export async function attachmentReads(session: Session, botId: string, paths: string[], signal?: AbortSignal): Promise<Map<string, AttachmentMedia>> {
   const out = new Map<string, AttachmentMedia>();
@@ -580,7 +580,8 @@ export async function attachmentReads(session: Session, botId: string, paths: st
     try { u = new URL(read.url); } catch { continue; }
     if (u.protocol !== 'https:' || u.username || u.password) continue;
     if (!/^GROK_BOT_ATTACHMENT_READ_OUTCOME_STORE/.test(String(read.outcome ?? ''))) continue;
-    out.set(read.path, { url: u.href, ...(typeof read.contentType === 'string' ? { contentType: read.contentType } : {}) });
+    const expiresAtMs = Number(read.expiresAtMs);
+    out.set(read.path, { url: u.href, ...(typeof read.contentType === 'string' ? { contentType: read.contentType } : {}), ...(Number.isFinite(expiresAtMs) && expiresAtMs > 0 ? { expiresAtMs } : {}) });
   }
   return out;
 }

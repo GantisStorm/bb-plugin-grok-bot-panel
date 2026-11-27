@@ -1,6 +1,6 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
-import { hostContract, rpcContract, type Bot } from "./contract";
+import { hostContract, rpcContract, type Bot, type Message } from "./contract";
 import { randomUUID } from 'node:crypto';
 import {messages} from './messages';
 export {messages};
@@ -53,11 +53,30 @@ export default function plugin(bb: BbPluginApi) {
     bb.realtime.publish("binding-changed", { threadId });
     return bot;
   }
+  // Signed asset URLs are short-lived; keep the first URL per asset until it nears expiry so a
+  // polling transcript does not swap the src and restart playback under the user.
+  const mediaUrls = new Map<string, { url: string; contentType?: string; expiresAtMs: number }>();
+  function stableMedia(botId: string, rows: Message[]): Message[] {
+    const now = Date.now();
+    const out = rows.map(row => {
+      if (!row.attachment) return row;
+      const { path, expiresAtMs, ...rest } = row.attachment;
+      if (!rest.url) return { ...row, attachment: rest };
+      const key = botId + '\0' + (path ?? rest.name);
+      const hit = mediaUrls.get(key);
+      if (hit && hit.expiresAtMs - now > 60_000) {
+        return { ...row, attachment: { ...rest, url: hit.url, ...(hit.contentType ? { contentType: hit.contentType } : {}) } };
+      }
+      mediaUrls.set(key, { url: rest.url, ...(rest.contentType ? { contentType: rest.contentType } : {}), expiresAtMs: expiresAtMs ?? now + 10 * 60_000 });
+      return { ...row, attachment: rest };
+    });
+    return out;
+  }
   async function readLinked(threadId:string, botId:string, limit:number, root:string|undefined, signal:AbortSignal) {
     const {hostId,bot}=await bound(threadId,botId,signal);
     // A poll must not spawn a process; send/attach still verify the app is running.
     const {rows,activity}=await host.call('transcript',{botId,name:bot.name,limit,...(root===undefined?{}:{root})},{hostId,signal});
-    return {rows,activity};
+    return {rows:stableMedia(botId,rows as Message[]),activity};
   }
   async function sendLinked(threadId:string,botId:string,text:string,signal:AbortSignal) {
     if(!/^thr_[a-zA-Z0-9_-]{1,156}$/.test(threadId))throw Error('Invalid return thread.');

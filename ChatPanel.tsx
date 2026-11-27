@@ -172,6 +172,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
+  const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
   const inFlight=useRef(false),scroll=useRef<HTMLDivElement>(null),atEnd=useRef(true);
@@ -236,6 +237,12 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',visibility);};
   },[rpc,threadId,bot.id,rev,searching,pulse]);
   useEffect(()=>{if(!searching && atEnd.current && scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[rows,searching]);
+  useEffect(()=>{
+    if(!viewer)return;
+    const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setViewer(null);};
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[viewer]);
   async function decideApproval(m:Message, decision:'accept'|'decline'){
     if(!m.approval)return;
     try{
@@ -304,7 +311,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openInApp={openBot} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openInApp={openBot} openText={text=>setViewer({text})} openImage={(src,alt)=>setViewer({src,alt})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:rows?.at(-1)?.role==='user'?'Waiting for Grok Bot…':''}</div>}
     </div></div>
@@ -322,5 +329,15 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
         <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="ArrowUp"/></button>
       </div>
-    </form></>;
+    </form>
+    {viewer&&<div className="gb-viewer" role="dialog" aria-modal="true" aria-label={viewer.src?viewer.alt??'Image':'Message'} onClick={()=>setViewer(null)}>
+      <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
+        {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>:<p>{viewer.text}</p>}
+        <div className="gb-viewer-bar">
+          {viewer.src&&<a href={viewer.src} target="_blank" rel="noopener noreferrer">Open original</a>}
+          <button type="button" onClick={()=>setViewer(null)}>Close</button>
+        </div>
+      </div>
+    </div>}
+  </>;
 }
