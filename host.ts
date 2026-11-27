@@ -175,6 +175,20 @@ export default experimental_defineHostEntry({
         rmSync(staged.file, { force: true });
       }
     },
+    // The viewer needs text bodies without a browser CORS dance; only the asset store is allowed.
+    async readUrl({ url }, { signal }) {
+      let parsed: URL;
+      try { parsed = new URL(url); } catch { throw new Error('That link is not readable.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('That link is not readable.');
+      if (!/^agent-stores\.s3\.[a-z0-9-]+\.amazonaws\.com$/.test(parsed.hostname)) throw new Error('That link is not readable.');
+      const limit = 200_000;
+      const res = await fetch(parsed.href, { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), headers: { Range: `bytes=0-${limit}` } });
+      if (!res.ok) throw new Error(`Could not read that file (${res.status}).`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const slice = bytes.subarray(0, limit);
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(slice).replace(/\u0000/g, '');
+      return { text, truncated: bytes.length > limit };
+    },
     async uploadAbort({ uploadId }) {
       const staged = uploads.get(uploadId);
       if (staged) { uploads.delete(uploadId); rmSync(staged.file, { force: true }); }

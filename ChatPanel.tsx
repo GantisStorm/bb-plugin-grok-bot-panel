@@ -174,6 +174,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
+  const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
   const inFlight=useRef(false),scroll=useRef<HTMLDivElement>(null),atEnd=useRef(true);
@@ -238,6 +239,19 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',visibility);};
   },[rpc,threadId,bot.id,rev,searching,pulse]);
   useEffect(()=>{if(!searching && atEnd.current && scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[rows,searching]);
+  useEffect(()=>{
+    setFileBody(null);
+    const file=viewer?.file;
+    if(!file?.href)return;
+    const ext=(file.name.split('.').pop()??'').toLowerCase();
+    if(!['txt','md','csv','tsv','json','jsonl','log','yml','yaml','xml','html','css','js','ts','tsx','jsx','py','sh','sql','toml','ini','env'].includes(ext))return;
+    let live=true;
+    setFileBody({loading:true});
+    rpc.call('readText',{threadId,url:file.href})
+      .then(result=>{if(live)setFileBody({text:result.text,truncated:result.truncated});})
+      .catch(e=>{if(live)setFileBody({error:errorText(e)});});
+    return ()=>{live=false;};
+  },[viewer?.file?.href]);
   useEffect(()=>{
     if(!viewer)return;
     const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setViewer(null);};
@@ -334,7 +348,14 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
       <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
         {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>
-          :viewer.file?<div className="gb-viewer-file"><strong>{viewer.file.name}</strong>{viewer.file.alt&&<p>{viewer.file.alt}</p>}</div>
+          :viewer.file?<div className="gb-viewer-file">
+            <strong>{viewer.file.name}</strong>
+            {viewer.file.alt&&<p>{viewer.file.alt}</p>}
+            {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
+            {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
+            {fileBody?.text!==undefined&&<pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>}
+            {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
+          </div>
           :<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
           {viewer.src&&<a href={viewer.src} target="_blank" rel="noopener noreferrer">Open original</a>}

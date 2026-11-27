@@ -230,6 +230,10 @@ export default function plugin(bb: BbPluginApi) {
       const { hostId } = await configured();
       return host.call('uploadChunk', { uploadId, base64 }, { hostId, signal: ctx.experimental_signal });
     },
+    async readText({ url }, ctx) {
+      const { hostId } = await configured();
+      return host.call('readUrl', { url }, { hostId, signal: ctx.experimental_signal });
+    },
     async uploadAbort({ uploadId }, ctx) {
       const { hostId } = await configured();
       return host.call('uploadAbort', { uploadId }, { hostId, signal: ctx.experimental_signal });
