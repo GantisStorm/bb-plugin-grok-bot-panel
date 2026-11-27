@@ -83,16 +83,6 @@ export default experimental_defineHostEntry({
   contract: hostContract,
   handlers: {
     async desktopOpen(_, { signal }) { await requireDesktop(signal); return true as const; },
-    // Deep link registered by the app (Info.plist: grokbot, sand); its router uses /agents/<id>.
-    async openAgent({ botId }, { signal }) {
-      const url = `grokbot://app/v1/agents/${encodeURIComponent(botId)}`;
-      const os = platform();
-      const [bin, ...args] = os === 'darwin' ? ['/usr/bin/open', url]
-        : os === 'win32' ? ['cmd.exe', '/c', 'start', '', url]
-        : ['xdg-open', url];
-      await run(bin, args, signal);
-      return true as const;
-    },
     async info() { return { platform: platform(), bbCommand: await bbCommand() }; },
     async session(_, { signal }) { return { scope: (await current(signal)).scope }; },
     async roster(_, { signal }) {

@@ -52,7 +52,6 @@ export type Usage = z.infer<typeof usageShape>;
 
 export const hostContract = defineRpcContract({
   desktopOpen: {input:z.object({}).strict(),output:z.literal(true)},
-  openAgent: {input:z.object({botId}).strict(),output:z.literal(true)},
   info: {input:z.object({}).strict(),output:z.object({platform:z.string().min(1).max(32),bbCommand:z.string().min(1).max(1024)}).strict()},
   session: {input:z.object({}).strict(),output:z.object({scope:z.string()}).strict()},
   roster: {input:z.object({}).strict(),output:z.object({scope:z.string(),bots:z.array(bot)}).strict()},
@@ -79,5 +78,4 @@ export const rpcContract = defineRpcContract({
   uploadChunk: { input: thread.extend({ uploadId:z.string().min(1).max(64), base64:z.string().min(1).max(1400000) }), output: z.object({received:z.number().int().nonnegative()}) },
   uploadAbort: { input: thread.extend({ uploadId:z.string().min(1).max(64) }), output: z.object({aborted:z.literal(true)}) },
   readText: { input: thread.extend({ url:z.string().url().max(4096) }), output: z.object({text:z.string(),truncated:z.boolean()}) },
-  openInDesktop: { input: thread.extend({ botId }), output: z.literal(true) },
 });

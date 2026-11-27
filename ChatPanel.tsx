@@ -184,15 +184,6 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{ if(waitingSince===null)return; const timer=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(timer); },[waitingSince]);
   function edit(s:string){ if(s)drafts.set(key,s);else drafts.delete(key); setDraft(s); }
-  // The desktop path opens the app on the host; a touch client must open it on the device instead.
-  function openBot(){
-    const url=`grokbot://app/v1/agents/${encodeURIComponent(bot.id)}`;
-    if(window.matchMedia?.('(pointer: coarse)').matches){
-      const link=document.createElement('a'); link.href=url; link.rel='noopener'; link.click();
-      return;
-    }
-    void rpc.call('openInDesktop',{threadId,botId:bot.id}).catch(e=>notify(errorText(e)));
-  }
   useEffect(()=>{
     const element=scroll.current;
     if(!element)return;
@@ -358,9 +349,6 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           </div>
           :<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
-          {viewer.src&&<a href={viewer.src} target="_blank" rel="noopener noreferrer">Open original</a>}
-          {viewer.file?.href&&<a href={viewer.file.href} target="_blank" rel="noopener noreferrer">Open original</a>}
-          {viewer.file&&<button type="button" onClick={()=>{setViewer(null);openBot();}}>Open in Grok Bot</button>}
           {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
