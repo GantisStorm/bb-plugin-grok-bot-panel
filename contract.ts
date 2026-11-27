@@ -73,7 +73,7 @@ export const rpcContract = defineRpcContract({
   transcript: { input: thread.extend({ botId, limit, root }), output: z.object({rows:z.array(message),activity}) },
   usage: { input: thread, output: usageShape },
   respondApproval: { input: thread.extend({ botId, entryId: z.string().min(1).max(1024), requestId: z.string().min(1).max(1024), kind: z.enum(['auto-review-approval','local-tool-permission']), decision: z.enum(['accept','decline']) }), output: z.object({ delivered: z.literal(true) }) },
-  send: { input: thread.extend({ botId, text, attachments: z.array(z.object({uploadId:z.string().min(1).max(64),name:z.string().min(1).max(200)}).strict()).max(6).optional() }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
+  send: { input: thread.extend({ botId, text, attachments: z.array(z.object({uploadId:z.string().min(1).max(64),name:z.string().min(1).max(200)}).strict()).max(6).optional(), composerAttachments: z.array(z.object({path:z.string().min(1).max(4096),name:z.string().min(1).max(200),projectId:z.string().min(1).max(200).optional()}).strict()).max(6).optional() }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
   uploadBegin: { input: thread.extend({ botId, name:z.string().min(1).max(200), sizeBytes:z.number().int().positive().max(50*1024*1024) }), output: z.object({uploadId:z.string().min(1).max(64)}) },
   uploadChunk: { input: thread.extend({ uploadId:z.string().min(1).max(64), base64:z.string().min(1).max(1400000) }), output: z.object({received:z.number().int().nonnegative()}) },
   uploadAbort: { input: thread.extend({ uploadId:z.string().min(1).max(64) }), output: z.object({aborted:z.literal(true)}) },

@@ -173,10 +173,12 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
+  const viewerBox=useRef<HTMLDivElement>(null);
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
   const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
+  const cancelled=useRef(new Set<string>());
   const inFlight=useRef(false),scroll=useRef<HTMLDivElement>(null),atEnd=useRef(true);
   const rowsRef=useRef<Message[]|null>(null), actRef=useRef<Activity>(null), seq=useRef(0), applied=useRef(0), fastUntil=useRef(0);
   const awaiting=useRef<{botIds:Set<string>}|null>(null);
@@ -245,9 +247,20 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   },[viewer?.file?.href]);
   useEffect(()=>{
     if(!viewer)return;
-    const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setViewer(null);};
+    const previous=document.activeElement as HTMLElement|null;
+    const focusables=()=>Array.from(viewerBox.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? []);
+    focusables()[0]?.focus();
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){setViewer(null);return;}
+      if(e.key!=='Tab')return;
+      const items=focusables();
+      if(items.length===0)return;
+      const first=items[0], last=items[items.length-1];
+      if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+    };
     window.addEventListener('keydown',onKey);
-    return ()=>window.removeEventListener('keydown',onKey);
+    return ()=>{window.removeEventListener('keydown',onKey);previous?.focus?.();};
   },[viewer]);
   async function decideApproval(m:Message, decision:'accept'|'decline'){
     if(!m.approval)return;
@@ -269,18 +282,22 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         const {uploadId}=await rpc.call('uploadBegin',{threadId,botId:bot.id,name:file.name,sizeBytes:file.size});
         const step=512*1024;let sent=0;
         for(let offset=0;offset<file.size;offset+=step){
+          if(cancelled.current.has(id)){await rpc.call('uploadAbort',{threadId,uploadId}).catch(()=>undefined);return;}
           const slice=new Uint8Array(await file.slice(offset,Math.min(offset+step,file.size)).arrayBuffer());
+          if(cancelled.current.has(id)){await rpc.call('uploadAbort',{threadId,uploadId}).catch(()=>undefined);return;}
           await rpc.call('uploadChunk',{threadId,uploadId,base64:toBase64(slice)});
           sent+=slice.length;
           setStaged(items=>items.map(item=>item.id===id?{...item,progress:Math.round(sent/file.size*100)}:item));
         }
         setStaged(items=>items.map(item=>item.id===id?{...item,uploadId,state:'ready',progress:100}:item));
       }catch(e){
+        if(cancelled.current.has(id))return;
         setStaged(items=>items.map(item=>item.id===id?{...item,state:'error',error:errorText(e)}:item));
       }
     }
   }
   function dropFile(id:string){
+    cancelled.current.add(id);
     const item=staged.find(s=>s.id===id);
     if(item?.uploadId)void rpc.call('uploadAbort',{threadId,uploadId:item.uploadId}).catch(()=>undefined);
     setStaged(items=>items.filter(s=>s.id!==id));
@@ -290,9 +307,11 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     if(staged.some(item=>item.state==='uploading')){notify('Wait for the upload to finish.');return;}
     if(staged.some(item=>item.state==='error')){notify('Remove the failed attachment before sending.');return;}
     const attachments=staged.filter(item=>item.state==='ready'&&item.uploadId).map(item=>({uploadId:item.uploadId!,name:item.name}));
+    // Files the user dropped on BB's own composer ride along with this message.
+    const composerAttachments=(composer.draft?.attachments??[]).slice(0,6).map(att=>({path:att.path,name:att.name,...('sourceProjectId' in att && att.sourceProjectId?{projectId:att.sourceProjectId}:{})}));
     inFlight.current=true;setSending(true);notify('');
     try {
-      const outgoing=draft, r=await rpc.call('send',{threadId,botId:bot.id,text:outgoing,...(attachments.length?{attachments}:{})});
+      const outgoing=draft, r=await rpc.call('send',{threadId,botId:bot.id,text:outgoing,...(attachments.length?{attachments}:{}),...(composerAttachments.length?{composerAttachments}:{})});
       if(r.delivery==='cancelled')return;
       edit('');setStaged([]);
       if(r.delivery==='accepted'){
@@ -317,7 +336,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>
@@ -337,7 +356,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
       </div>
     </form>
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
-      <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
+      <div className="gb-viewer-inner" ref={viewerBox} onClick={e=>e.stopPropagation()}>
         {viewer.src?<div className="gb-viewer-media">{viewer.name&&<strong>{viewer.name}</strong>}<img src={viewer.src} alt={viewer.alt??viewer.name??''}/>{viewer.alt&&<p>{viewer.alt}</p>}</div>
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>

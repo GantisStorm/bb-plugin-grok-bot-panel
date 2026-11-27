@@ -203,12 +203,32 @@ export default function plugin(bb: BbPluginApi) {
       const {hostId}=await configured();
       return host.call('usage',{}, {hostId,signal:ctx.experimental_signal});
     },
-    async send({ threadId, botId, text, attachments }, ctx) {
-      if (attachments?.length) {
+    async send({ threadId, botId, text, attachments, composerAttachments }, ctx) {
+      // Files dropped on BB's own composer arrive as project attachments; read and upload them here.
+      const fromComposer: { path: string; name: string }[] = [];
+      if (composerAttachments?.length) {
+        const thread = await bb.sdk.threads.get({ threadId });
+        for (const item of composerAttachments) {
+          const projectId = item.projectId ?? thread.projectId;
+          if (!projectId) continue;
+          const { bytes } = await bb.sdk.projects.attachments.read({ projectId, path: item.path, signal: ctx.experimental_signal });
+          if (bytes.length === 0 || bytes.length > 50 * 1024 * 1024) continue;
+          const { hostId } = await bound(threadId, botId, ctx.experimental_signal);
+          const { uploadId } = await host.call('uploadBegin', { botId, name: item.name, sizeBytes: bytes.length }, { hostId, signal: ctx.experimental_signal });
+          const step = 512 * 1024;
+          for (let offset = 0; offset < bytes.length; offset += step) {
+            const slice = bytes.subarray(offset, Math.min(offset + step, bytes.length));
+            await host.call('uploadChunk', { uploadId, base64: Buffer.from(slice).toString('base64') }, { hostId, signal: ctx.experimental_signal });
+          }
+          const done = await host.call('uploadFinish', { uploadId }, { hostId, signal: ctx.experimental_signal });
+          fromComposer.push({ path: done.alias, name: done.name });
+        }
+      }
+      if (attachments?.length || fromComposer.length) {
         if (text.length > 16000) throw Error('Shorten the message to 16,000 characters.');
         const { hostId, scope } = await bound(threadId, botId, ctx.experimental_signal);
-        const ready: { path: string; name: string }[] = [];
-        for (const item of attachments) {
+        const ready: { path: string; name: string }[] = [...fromComposer];
+        for (const item of attachments ?? []) {
           const done = await host.call('uploadFinish', { uploadId: item.uploadId }, { hostId, signal: ctx.experimental_signal });
           ready.push({ path: done.alias, name: done.name });
         }

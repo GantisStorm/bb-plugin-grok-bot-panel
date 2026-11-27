@@ -41,7 +41,7 @@ Videos, audio and files the Bot attaches cannot be played here — they stay in 
 
 ## Attachments
 
-Attach images, video, audio or documents with the `+` button in the composer; each file uploads to the Bot's own store (single PUT, or presigned multipart above 4 MB, 50 MB cap) and the message carries the returned sandbox path. Files the Bot sends back render in place — images and video through a short-lived signed URL refreshed on each transcript poll, other files as a card that opens Grok Bot.
+Attach images, video, audio or documents with the `+` button in the composer, or drop them on BB's own thread composer — panel sends forward both; each file uploads to the Bot's own store (single PUT, or presigned multipart above 4 MB, 50 MB cap) and the message carries the returned sandbox path. Files the Bot sends back render in place — images and video through a short-lived signed URL refreshed on each transcript poll, other files as a card that opens Grok Bot.
 
 ## Platforms
 
