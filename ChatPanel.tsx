@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { experimental_useFixedTabTarget, useComposer, useRealtime, useRpc } from '@get-bb/plugin-sdk/app';
 import { Button } from './components/ui/button';
 import type { Activity, Bot, Message, rpcContract, Usage } from './contract';
@@ -330,7 +331,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="ArrowUp"/></button>
       </div>
     </form>
-    {viewer&&<div className="gb-viewer" role="dialog" aria-modal="true" aria-label={viewer.src?viewer.alt??'Image':'Message'} onClick={()=>setViewer(null)}>
+    {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':'Message'} onClick={()=>setViewer(null)}>
       <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
         {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>:<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
@@ -339,6 +340,6 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>;
 }

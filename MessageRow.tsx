@@ -78,12 +78,12 @@ function Media({a,openInApp,openImage}:{a:NonNullable<Message['attachment']>;ope
   if(url&&!failed&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy" onError={()=>setFailed(true)} role="button" tabIndex={0} title="Open image" onClick={()=>openImage?.(url,a.alt??a.name)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openImage?.(url,a.alt??a.name);}}}/><figcaption>{a.name}</figcaption></figure>;
   if(url&&!failed&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
   if(url&&!failed&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata" onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
-  return <button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${a.name} in Grok Bot`}>
+  return <button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title={`Open ${a.name} in Grok Bot`} aria-label={`Open ${a.name} in Grok Bot`}>
     <span className="gb-attach-kind" aria-hidden="true">{a.kind==='video'?'▶':a.kind==='audio'?'♪':'▤'}</span>
     <span className="gb-attach-body">
       <strong>{a.name}</strong>
       {a.alt&&<small>{a.alt}</small>}
-      <small className="gb-attach-note">{failed&&url?'Preview unavailable · ':'Open in Grok Bot'}</small>
+      {failed&&url&&<small className="gb-attach-note">Preview unavailable</small>}
     </span>
   </button>;
 }
