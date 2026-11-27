@@ -173,7 +173,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
-  const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string}|null>(null);
+  const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
   const inFlight=useRef(false),scroll=useRef<HTMLDivElement>(null),atEnd=useRef(true);
@@ -223,7 +223,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     function tick(){
       if(!onScreen()){timer=setTimeout(tick,1000);return;}
       void probe();
-      const last=rowsRef.current?.at(-1);
+      const last=rowsRef.current?.filter(r=>!r.approval).at(-1);
       const awaiting=actRef.current!==null || !last || last.role==='user';
       // Cap the 3-lane rate at five minutes so a Bot that never answers cannot keep it running.
       if(!awaiting) fastUntil.current=0;
@@ -312,9 +312,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openInApp={openBot} openText={text=>setViewer({text})} openImage={(src,alt)=>setViewer({src,alt})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openText={text=>setViewer({text})} openImage={(src,alt)=>setViewer({src,alt})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
-      {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:rows?.at(-1)?.role==='user'?'Waiting for Grok Bot…':''}</div>}
+      {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>
     {picked&&<div className="rounded-md border border-border p-2"><p className="font-medium">Selected BB text</p><p className="max-h-16 overflow-auto whitespace-pre-wrap break-words">{picked.target}</p><Button disabled={sending||changing} variant="outline" size="sm" onClick={()=>{edit(draft?`${draft}\n\n${picked.target}`:picked.target);picked.clear();}}>Add to Grok draft</Button> <Button variant="ghost" size="sm" onClick={()=>picked.clear()}>Dismiss</Button></div>}
     <form className="gb-compose" onSubmit={e=>{e.preventDefault();void send();}}>
@@ -331,11 +331,15 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="ArrowUp"/></button>
       </div>
     </form>
-    {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':'Message'} onClick={()=>setViewer(null)}>
+    {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
       <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
-        {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>:<p>{viewer.text}</p>}
+        {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>
+          :viewer.file?<div className="gb-viewer-file"><strong>{viewer.file.name}</strong>{viewer.file.alt&&<p>{viewer.file.alt}</p>}</div>
+          :<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
           {viewer.src&&<a href={viewer.src} target="_blank" rel="noopener noreferrer">Open original</a>}
+          {viewer.file?.href&&<a href={viewer.file.href} target="_blank" rel="noopener noreferrer">Open original</a>}
+          {viewer.file&&<button type="button" onClick={()=>{setViewer(null);openBot();}}>Open in Grok Bot</button>}
           {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
