@@ -33,6 +33,9 @@ function LinkedPanel({threadId}: {threadId: string}) {
   const headRow = useRef<HTMLDivElement>(null);
   const usageBox = useRef<HTMLDivElement>(null);
   const [usageOpen,setUsageOpen] = useState(false);
+  const [search,setSearch] = useState<string|null>(null);
+  const [pulse,setPulse] = useState(0);
+  const searching = search !== null;
   const [edges,setEdges] = useState({start:false,end:false});
   const picked = experimental_useFixedTabTarget(tab);
   useRealtime('binding-changed', data => { if (data && typeof data === 'object' && 'threadId' in data && data.threadId === threadId) refresh(n=>n+1); });
@@ -114,6 +117,9 @@ function LinkedPanel({threadId}: {threadId: string}) {
           <Icon name="ChevronDown"/>
         </button>
       </div>
+      <div className="gb-tools">
+        <button type="button" className="gb-tool" aria-label="Find in recent messages" title="Find in recent messages" aria-expanded={searching} onClick={()=>setSearch(searching?null:'')}><Icon name="Search"/></button>
+        <button type="button" className="gb-tool" aria-label="Refresh messages" title="Refresh messages" onClick={()=>setPulse(n=>n+1)}><Icon name="RotateCcw"/></button>
       {usage && <div className="gb-usewrap" ref={usageBox}>
         <button type="button" className={usage.blocked||usage.percent>=90?'gb-usage gb-hot':'gb-usage'} aria-expanded={usageOpen} aria-label="Grok Bot usage details" onClick={()=>setUsageOpen(o=>!o)}>
           {usage.blocked?'No usage':`${usage.percent<10?Math.round(usage.percent*10)/10:Math.round(usage.percent)}%`}<span className="gb-usage-word">{usage.blocked?'':' used'}</span>
@@ -127,6 +133,7 @@ function LinkedPanel({threadId}: {threadId: string}) {
           {usage.billingUrl && <a href={usage.billingUrl} target="_blank" rel="noopener noreferrer">Billing and plan</a>}
         </div>}
       </div>}
+      </div>
     </header>
     {error && <div role="alert" className="gb-alert">{error} <Button size="sm" variant="outline" disabled={busy} onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     {bot===undefined && !error && <p className="gb-notice" role="status">Loading link…</p>}
@@ -146,7 +153,7 @@ function LinkedPanel({threadId}: {threadId: string}) {
       {bot && <div className="gb-pickerfoot"><button type="button" className="gb-detach" disabled={busy} onClick={()=>void attach(null)}>Detach Grok Bot</button></div>}
     </div>}
     {picked && !bot && <p className="gb-notice">Choose a Bot to review your selected BB text. Nothing has been sent.</p>}
-    {bot && <Conversation key={bot.id} bot={bot} threadId={threadId} changing={choosing||busy}/>}
+    {bot && <Conversation key={bot.id} bot={bot} threadId={threadId} changing={choosing||busy} search={search} setSearch={setSearch} pulse={pulse}/>}
   </section>;
 }
 function matchesMessage(row: Message, needle: string) {
@@ -155,14 +162,13 @@ function matchesMessage(row: Message, needle: string) {
     includes(card.author.name) || includes(`@${card.author.username}`) ||
     (card.kind === 'profile' ? includes(card.bio) : includes(card.text) || card.media.some(m => includes(m.alt))));
 }
-function Conversation({threadId,bot,changing}:{threadId:string;bot:Bot;changing:boolean}) {
+function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:string;bot:Bot;changing:boolean;search:string|null;setSearch:(value:string|null)=>void;pulse:number}) {
   const rpc=useRpc<typeof rpcContract>(), composer=useComposer();
   const picked=experimental_useFixedTabTarget(tab);
   const key=`${threadId}/${bot.id}`;
   const [draft,setDraft]=useState(()=>drafts.get(key)??'');
   const [rows,setRows]=useState<Message[]|null>(null),[loadError,fail]=useState(''),[rev,refresh]=useState(0);
   const [activity,setActivity]=useState<Activity>(null);
-  const [search,setSearch]=useState<string|null>(null);
   const [root,setRoot]=useState<string>();
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
@@ -218,7 +224,7 @@ function Conversation({threadId,bot,changing}:{threadId:string;bot:Bot;changing:
     observer.observe(element);
     document.addEventListener('visibilitychange',visibility);
     return ()=>{live=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',visibility);};
-  },[rpc,threadId,bot.id,rev,searching,root]);
+  },[rpc,threadId,bot.id,rev,searching,root,pulse]);
   useEffect(()=>{if(!searching && atEnd.current && scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[rows,searching]);
   async function decideApproval(m:Message, decision:'accept'|'decline'){
     if(!m.approval)return;
@@ -265,8 +271,7 @@ function Conversation({threadId,bot,changing}:{threadId:string;bot:Bot;changing:
     {picked&&<div className="rounded-md border border-border p-2"><p className="font-medium">Selected BB text</p><p className="max-h-16 overflow-auto whitespace-pre-wrap break-words">{picked.target}</p><Button disabled={sending||changing} variant="outline" size="sm" onClick={()=>{edit(draft?`${draft}\n\n${picked.target}`:picked.target);picked.clear();}}>Add to Grok draft</Button> <Button variant="ghost" size="sm" onClick={()=>picked.clear()}>Dismiss</Button></div>}
     <form className="gb-compose" onSubmit={e=>{e.preventDefault();void send();}}>
       <span role="status" className="gb-notice">{draft.length>16000?'Shorten this message to 16,000 characters.':notice}</span>
-      <div className="gb-bar"><button type="button" className="gb-refresh" aria-label="Refresh messages" title="Refresh messages" onClick={()=>refresh(n=>n+1)}><Icon name="RotateCcw"/></button>
-        <button type="button" className="gb-refresh" aria-label="Find in recent messages" title="Find in recent messages" aria-expanded={searching} onClick={()=>setSearch(searching?null:'')}><Icon name="Search"/></button>
+      <div className="gb-bar">
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
         <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000} type="submit"><Icon name="ArrowUp"/></button>
       </div>
