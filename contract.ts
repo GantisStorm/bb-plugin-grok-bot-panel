@@ -36,6 +36,7 @@ const message = z.object({
   id: z.string(), author: z.string(), role: z.enum(['user', 'bot', 'other']), text: z.string(),
   cards: z.array(cardSchema).optional(), cardsStart: z.number().int().nonnegative().optional(),
   image: z.object({ url: z.string(), alt: z.string() }).optional(),
+  attachment: z.object({ name: z.string().min(1).max(200), kind: z.enum(['video','audio','file']), alt: z.string().max(1000).optional() }).strict().optional(),
   approval: approval.optional(),
 });
 const delivery = z.object({ delivery: z.enum(['accepted', 'unknown']), messageId: z.string().min(1).max(1024).optional() });

@@ -169,7 +169,6 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [draft,setDraft]=useState(()=>drafts.get(key)??'');
   const [rows,setRows]=useState<Message[]|null>(null),[loadError,fail]=useState(''),[rev,refresh]=useState(0);
   const [activity,setActivity]=useState<Activity>(null);
-  const [root,setRoot]=useState<string>();
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
@@ -194,7 +193,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
       const id=++seq.current; inflight++;
       const started=performance.now();
       try{
-        const snapshot=await rpc.call('transcript',{threadId,botId:bot.id,limit:searching?200:60,...(root?{root}:{})});
+        const snapshot=await rpc.call('transcript',{threadId,botId:bot.id,limit:searching?200:60});
         rtt=rtt*0.6+(performance.now()-started)*0.4;
         if(!onScreen() || id<applied.current)return;
         applied.current=id;
@@ -224,7 +223,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     observer.observe(element);
     document.addEventListener('visibilitychange',visibility);
     return ()=>{live=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',visibility);};
-  },[rpc,threadId,bot.id,rev,searching,root,pulse]);
+  },[rpc,threadId,bot.id,rev,searching,pulse]);
   useEffect(()=>{if(!searching && atEnd.current && scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[rows,searching]);
   async function decideApproval(m:Message, decision:'accept'|'decline'){
     if(!m.approval)return;
@@ -255,7 +254,6 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     finally{inFlight.current=false;setSending(false);}
   }
   return <>
-    {root&&<div className="gb-root"><strong>Message thread</strong><Button variant="ghost" size="sm" onClick={()=>{setRows(null);setRoot(undefined);}}>Back to conversation</Button></div>}
     {searching&&<div className="gb-find" role="search" aria-label="Recent conversation search">
       <label htmlFor={`find-${threadId}`}>Find in recent messages</label>
       <div><input id={`find-${threadId}`} type="search" autoFocus value={search} placeholder="Text, author, or tweet" onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setSearch(null);}}/>
@@ -264,9 +262,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openThread={root?undefined:()=>{setRows(null);setSearch(null);setRoot(m.id);}} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
-      {!loadError&&!searching&&!root&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:rows?.at(-1)?.role==='user'?'Waiting for Grok Bot…':''}</div>}
+      {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:rows?.at(-1)?.role==='user'?'Waiting for Grok Bot…':''}</div>}
     </div></div>
     {picked&&<div className="rounded-md border border-border p-2"><p className="font-medium">Selected BB text</p><p className="max-h-16 overflow-auto whitespace-pre-wrap break-words">{picked.target}</p><Button disabled={sending||changing} variant="outline" size="sm" onClick={()=>{edit(draft?`${draft}\n\n${picked.target}`:picked.target);picked.clear();}}>Add to Grok draft</Button> <Button variant="ghost" size="sm" onClick={()=>picked.clear()}>Dismiss</Button></div>}
     <form className="gb-compose" onSubmit={e=>{e.preventDefault();void send();}}>

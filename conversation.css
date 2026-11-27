@@ -78,6 +78,12 @@
 .gb-insert { position:absolute; top:2px;right:0; color:#aaa; padding:4px; opacity:0; cursor:pointer; }
 .gb-row:hover .gb-insert,.gb-row:focus-within .gb-insert { opacity:1; }
 @media(hover:none){.gb-insert{opacity:1;}}
+.gb-attach { display:flex;gap:9px;align-items:flex-start;margin:0;padding:8px 10px;border:1px solid #3a3a3a;border-radius:12px;background:#1b1b1b;max-width:min(100%,440px); }
+.gb-attach-kind { display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:#2a2a2a;color:#dcdcdc;font-size:12px; }
+.gb-attach figcaption { display:flex;flex-direction:column;gap:2px;min-width:0; }
+.gb-attach strong { font-size:12.5px;overflow-wrap:anywhere; }
+.gb-attach small { color:#a9a9a9;font-size:11.5px;overflow-wrap:anywhere; }
+.gb-attach .gb-attach-note { color:#8b8b8b; }
 .gb-compose {display:flex; flex-direction:column; gap:3px;}
 .gb-bar { display:flex; align-items:flex-end; gap:6px; padding:4px; background:#222; border:1px solid #414141; border-radius:22px; }
 .gb-send { display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#3a3a3a;color:#f2f2f2;cursor:pointer;transition:background .12s ease,opacity .12s ease; }
@@ -96,9 +102,6 @@
 .gb-find input { flex:1;min-width:0;padding:5px 9px;border:1px solid #555;border-radius:8px;background:#202020;color:inherit; }
 .gb-find button { cursor:pointer;padding:5px; }
 .gb-find small { color:#bbb; }
-.gb-root { display:flex;align-items:center;justify-content:space-between;gap:8px; }
-.gb-open-thread { position:absolute;right:0;top:23px;padding:4px;color:#aaa;cursor:pointer;opacity:0; }
-.gb-open-thread svg {width:13px;height:13px;}
 .gb-row:hover .gb-open-thread,.gb-row:focus-within .gb-open-thread {opacity:1;}
 @media(hover:none){.gb-open-thread{opacity:1;}}
 .gb-approval { width:min(100%,420px);border:1px solid #3f3a2e;border-radius:14px;background:#1b1a16;padding:11px 12px;display:grid;gap:7px; }

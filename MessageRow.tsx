@@ -72,14 +72,21 @@ function ApprovalCard({m,decide}:{m:Message;decide?:(m:Message,d:'accept'|'decli
     </div>
   </article>;
 }
-export function MessageRow({m,insert,openThread,decide}:{m:Message;insert:(text:string)=>void;openThread?:()=>void;decide?:(m:Message,d:'accept'|'decline')=>void}) {
+export function MessageRow({m,insert,decide}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void}) {
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
-  const visible = m.image && (m.text === m.image.url || m.text === 'Attachment — open in Grok Bot') ? '' : m.text.slice(0,m.cardsStart).trimEnd();
+  const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
     {visible&&<div className="gb-bubble">{linkedText(visible)}</div>}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
-    {openThread&&<button type="button" className="gb-open-thread" onClick={openThread} title="Open message thread" aria-label="Open message thread"><Icon name="MessageSquare"/></button>}
+    {m.attachment&&<figure className="gb-attach">
+      <span className="gb-attach-kind" aria-hidden="true">{m.attachment.kind==='video'?'▶':m.attachment.kind==='audio'?'♪':'▤'}</span>
+      <figcaption>
+        <strong>{m.attachment.name}</strong>
+        {m.attachment.alt&&<small>{m.attachment.alt}</small>}
+        <small className="gb-attach-note">{m.attachment.kind==='video'?'Video':m.attachment.kind==='audio'?'Audio':'File'} stays in Grok Bot</small>
+      </figcaption>
+    </figure>}
     {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
   </div>;
 }

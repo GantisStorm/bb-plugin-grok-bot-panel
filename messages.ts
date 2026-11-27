@@ -8,6 +8,16 @@ const entry = z.object({ id: z.string(), kind: z.string().optional(), role: z.st
   requestId: z.string().min(1).max(1024).nullish(), content: z.unknown().optional(), text: z.unknown().optional(), prompt: z.unknown().optional(), message: z.unknown().optional(), preview: z.string().optional() });
 const payload = z.object({ target: z.object({ name: z.string() }), transcript: z.object({ entries: z.array(z.unknown()) }) });
 const str = (v: unknown, max: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
+// Grok attachments point at the agent's own sandbox (file:///home/box/...), so the panel can
+// name and describe them but cannot fetch the bytes; images still come through richContent.
+function attachmentOf(m: Record<string, unknown> | null) {
+  if (!m || (m.type !== 'attachment' && m.type !== 'video' && m.type !== 'audio' && m.type !== 'document')) return undefined;
+  const name = str(m.file_name ?? m.filename ?? m.name, 200) ?? 'Attachment';
+  const alt = str(m.alt ?? m.description, 1000);
+  const kind = m.type === 'video' || /\.(mp4|mov|webm|m4v)$/i.test(name) ? 'video'
+    : m.type === 'audio' || /\.(mp3|wav|m4a|ogg|flac)$/i.test(name) ? 'audio' : 'file';
+  return { name, kind, ...(alt ? { alt } : {}) } as const;
+}
 
 export function messages(value: unknown): Message[] {
   const parsed = payload.safeParse(value);
@@ -40,13 +50,14 @@ export function messages(value: unknown): Message[] {
       continue;
     }
 
-    const body = entryText(e) || (nested?.type === 'attachment' ? 'Attachment — open in Grok Bot' : '');
+    const body = entryText(e);
     // The BB reply instruction is appended on send; keep the visible bubble to the user's own words.
     const cut = role === 'user' ? body.indexOf('\n\nReturn your reply once') : -1;
     const text = cut > 0 ? body.slice(0, cut).trimEnd() : body;
     const rich = richContent(nested, text);
-    if (!text.trim() && !rich.cards?.length && !rich.image) continue;
-    out.push({ id: e.id, role, ...(e.requestId ? {requestId:e.requestId} : {}), author: e.fromAgent?.name || e.fromUser?.name || e.author?.name || (role === 'bot' ? botName : 'You'), text, ...rich });
+    const attachment = rich.image ? undefined : attachmentOf(nested);
+    if (!text.trim() && !rich.cards?.length && !rich.image && !attachment) continue;
+    out.push({ id: e.id, role, ...(e.requestId ? {requestId:e.requestId} : {}), author: e.fromAgent?.name || e.fromUser?.name || e.author?.name || (role === 'bot' ? botName : 'You'), text, ...rich, ...(attachment ? {attachment} : {}) });
   }
   return out;
 }
