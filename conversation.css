@@ -86,6 +86,21 @@
 .gb-attach strong { font-size:12.5px;overflow-wrap:anywhere; }
 .gb-attach small { color:#a9a9a9;font-size:11.5px;overflow-wrap:anywhere; }
 .gb-attach .gb-attach-note { color:#8b8b8b; }
+.gb-media { margin:0; display:flex; flex-direction:column; gap:4px; max-width:min(100%,440px); }
+.gb-media img, .gb-media video { display:block; max-width:100%; max-height:360px; border-radius:12px; background:#161616; }
+.gb-media audio { width:100%; max-width:440px; }
+.gb-media figcaption { color:#a9a9a9; font-size:11.5px; overflow-wrap:anywhere; }
+.gb-staged { display:flex; flex-wrap:wrap; gap:6px; padding:0 2px; }
+.gb-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:3px 4px 3px 9px; border:1px solid #3a3a3a; border-radius:999px; background:#1b1b1b; font-size:11.5px; color:#dcdcdc; }
+.gb-chip-error { border-color:#5b2a2a; color:#e0a3a3; }
+.gb-chip-name { max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gb-chip-meta { color:#9a9a9a; font-variant-numeric:tabular-nums; }
+.gb-chip button { display:grid; place-items:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:#2b2b2b; color:#cfcfcf; cursor:pointer; line-height:1; }
+.gb-chip button:hover { background:#3a3a3a; }
+.gb-attach-btn { display:grid; place-items:center; flex:none; width:28px; height:28px; padding:0; border:0; border-radius:50%; background:transparent; color:#b9b9b9; cursor:pointer; }
+.gb-attach-btn:hover:not(:disabled) { background:#2f2f2f; color:#fff; }
+.gb-attach-btn:disabled { opacity:.35; cursor:default; }
+.gb-attach-btn svg { width:16px; height:16px; }
 .gb-compose {display:flex; flex-direction:column; gap:3px;}
 .gb-bar { display:flex; align-items:flex-end; gap:6px; padding:4px; background:#222; border:1px solid #414141; border-radius:22px; }
 .gb-send { display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#3a3a3a;color:#f2f2f2;cursor:pointer;transition:background .12s ease,opacity .12s ease; }

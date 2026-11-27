@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process';
-import { statSync } from 'node:fs';
-import { platform } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, statSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { platform, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { experimental_defineHostEntry } from '@get-bb/plugin-sdk';
 import { hostContract, type Bot } from './contract';
-import { connect, scopeOf, bots, entries, send, usage, respondApproval, type Session } from './local/client';
+import { connect, scopeOf, bots, entries, send, usage, respondApproval, uploadAttachment, attachmentReads, type Session } from './local/client';
 import { messages } from './messages';
 import { grokBotActiveAccountKey, grokBotGatewayDescriptorPath } from './local/donor/app-session.js';
 
@@ -70,6 +72,10 @@ async function current(signal: AbortSignal) {
   return cache;
 }
 
+// Files staged from the panel live in the host temp dir until they finish uploading.
+const uploads = new Map<string, { botId: string; name: string; file: string; sizeBytes: number; received: number }>();
+const stagedFile = (id: string) => join(tmpdir(), `grok-bot-panel-${id}`);
+
 export default experimental_defineHostEntry({
   contract: hostContract,
   handlers: {
@@ -96,7 +102,18 @@ export default experimental_defineHostEntry({
     async transcript({ botId, name, limit, root }, { signal }) {
       const { session } = await current(signal);
       const { entries: raw, activity } = await entries(session, botId, limit ?? 200, root, signal);
-      return { rows: messages({ target: { name }, transcript: { entries: raw } }), activity };
+      const rows = messages({ target: { name }, transcript: { entries: raw } }) as (ReturnType<typeof messages>[number] & { attachment?: { path?: string } })[];
+      const paths = [...new Set(rows.flatMap(row => row.attachment?.path ? [row.attachment.path] : []))];
+      const media = paths.length ? await attachmentReads(session, botId, paths, signal).catch(() => new Map()) : new Map();
+      return {
+        rows: rows.map(row => {
+          if (!row.attachment?.path) return row;
+          const { path, ...rest } = row.attachment;
+          const hit = media.get(path);
+          return { ...row, attachment: { ...rest, ...(hit ? { url: hit.url, ...(hit.contentType ? { contentType: hit.contentType } : {}) } : {}) } };
+        }),
+        activity,
+      };
     },
     async usage(_, { signal }) {
       const { session } = await current(signal);
@@ -107,10 +124,43 @@ export default experimental_defineHostEntry({
       if (scope !== expectedScope) throw Error('The Grok Bot session changed. Nothing was sent.');
       return respondApproval(session, botId, { entryId, requestId, kind, decision }, signal);
     },
-    async send({ botId, text, expectedScope }, { signal }) {
+    async send({ botId, text, expectedScope, attachments }, { signal }) {
       const { session,scope } = await current(signal);
       if(scope!==expectedScope)throw Error('The Grok Bot session changed. Nothing was sent.');
-      return send(session, botId, text, signal);
+      return send(session, botId, text, signal, attachments ?? []);
+    },
+    async uploadBegin({ botId, name, sizeBytes }) {
+      const id = randomUUID().replaceAll('-', '');
+      writeFileSync(stagedFile(id), new Uint8Array());
+      uploads.set(id, { botId, name, file: stagedFile(id), sizeBytes, received: 0 });
+      return { uploadId: id };
+    },
+    async uploadChunk({ uploadId, base64 }) {
+      const staged = uploads.get(uploadId);
+      if (!staged) throw new Error('That upload expired. Attach the file again.');
+      const bytes = Buffer.from(base64, 'base64');
+      if (bytes.length === 0 || staged.received + bytes.length > staged.sizeBytes) throw new Error('That upload is larger than declared.');
+      appendFileSync(staged.file, bytes);
+      staged.received += bytes.length;
+      return { received: staged.received };
+    },
+    async uploadFinish({ uploadId }, { signal }) {
+      const staged = uploads.get(uploadId);
+      if (!staged) throw new Error('That upload expired. Attach the file again.');
+      try {
+        if (staged.received !== staged.sizeBytes) throw new Error('That upload did not finish. Attach the file again.');
+        const { session } = await current(signal);
+        const alias = await uploadAttachment(session, staged.botId, { name: staged.name, bytes: new Uint8Array(readFileSync(staged.file)) }, signal);
+        return { alias, name: staged.name };
+      } finally {
+        uploads.delete(uploadId);
+        rmSync(staged.file, { force: true });
+      }
+    },
+    async uploadAbort({ uploadId }) {
+      const staged = uploads.get(uploadId);
+      if (staged) { uploads.delete(uploadId); rmSync(staged.file, { force: true }); }
+      return { aborted: true as const };
     },
   },
 });

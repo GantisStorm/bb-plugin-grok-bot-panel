@@ -36,7 +36,7 @@ const message = z.object({
   id: z.string(), author: z.string(), role: z.enum(['user', 'bot', 'other']), text: z.string(),
   cards: z.array(cardSchema).optional(), cardsStart: z.number().int().nonnegative().optional(),
   image: z.object({ url: z.string(), alt: z.string() }).optional(),
-  attachment: z.object({ name: z.string().min(1).max(200), kind: z.enum(['video','audio','file']), alt: z.string().max(1000).optional() }).strict().optional(),
+  attachment: z.object({ name: z.string().min(1).max(200), kind: z.enum(['image','video','audio','file']), alt: z.string().max(1000).optional(), url: z.string().max(4096).optional(), contentType: z.string().max(200).optional(), path: z.string().max(2048).optional() }).strict().optional(),
   approval: approval.optional(),
 });
 const delivery = z.object({ delivery: z.enum(['accepted', 'unknown']), messageId: z.string().min(1).max(1024).optional() });
@@ -59,7 +59,11 @@ export const hostContract = defineRpcContract({
   transcript: {input:z.object({botId,name:z.string().min(1).max(200),limit,root}).strict(),output:z.object({rows:z.array(message),activity}).strict()},
   usage: {input:z.object({}).strict(),output:usageShape},
   respondApproval: {input:z.object({botId,entryId:z.string().min(1).max(1024),requestId:z.string().min(1).max(1024),kind:z.enum(['auto-review-approval','local-tool-permission']),decision:z.enum(['accept','decline']),expectedScope:z.string().min(1)}).strict(),output:z.object({delivered:z.literal(true)}).strict()},
-  send: {input:z.object({botId,text,expectedScope:z.string().min(1)}).strict(),output:delivery},
+  send: {input:z.object({botId,text,expectedScope:z.string().min(1),attachments:z.array(z.object({path:z.string().min(1).max(4096),name:z.string().min(1).max(200)}).strict()).max(6).optional()}).strict(),output:delivery},
+  uploadBegin: {input:z.object({botId,name:z.string().min(1).max(200),sizeBytes:z.number().int().positive().max(50*1024*1024)}).strict(),output:z.object({uploadId:z.string().min(1).max(64)}).strict()},
+  uploadChunk: {input:z.object({uploadId:z.string().min(1).max(64),base64:z.string().min(1).max(1400000)}).strict(),output:z.object({received:z.number().int().nonnegative()}).strict()},
+  uploadFinish: {input:z.object({uploadId:z.string().min(1).max(64)}).strict(),output:z.object({alias:z.string().min(1).max(4096),name:z.string().min(1).max(200)}).strict()},
+  uploadAbort: {input:z.object({uploadId:z.string().min(1).max(64)}).strict(),output:z.object({aborted:z.literal(true)}).strict()},
 });
 
 export const rpcContract = defineRpcContract({
@@ -69,6 +73,9 @@ export const rpcContract = defineRpcContract({
   transcript: { input: thread.extend({ botId, limit, root }), output: z.object({rows:z.array(message),activity}) },
   usage: { input: thread, output: usageShape },
   respondApproval: { input: thread.extend({ botId, entryId: z.string().min(1).max(1024), requestId: z.string().min(1).max(1024), kind: z.enum(['auto-review-approval','local-tool-permission']), decision: z.enum(['accept','decline']) }), output: z.object({ delivered: z.literal(true) }) },
-  send: { input: thread.extend({ botId, text }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
+  send: { input: thread.extend({ botId, text, attachments: z.array(z.object({uploadId:z.string().min(1).max(64),name:z.string().min(1).max(200)}).strict()).max(6).optional() }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
+  uploadBegin: { input: thread.extend({ botId, name:z.string().min(1).max(200), sizeBytes:z.number().int().positive().max(50*1024*1024) }), output: z.object({uploadId:z.string().min(1).max(64)}) },
+  uploadChunk: { input: thread.extend({ uploadId:z.string().min(1).max(64), base64:z.string().min(1).max(1400000) }), output: z.object({received:z.number().int().nonnegative()}) },
+  uploadAbort: { input: thread.extend({ uploadId:z.string().min(1).max(64) }), output: z.object({aborted:z.literal(true)}) },
   openInDesktop: { input: thread.extend({ botId }), output: z.literal(true) },
 });

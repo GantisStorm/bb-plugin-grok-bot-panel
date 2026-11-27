@@ -172,6 +172,8 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
+  const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
+  const fileInput=useRef<HTMLInputElement>(null);
   const inFlight=useRef(false),scroll=useRef<HTMLDivElement>(null),atEnd=useRef(true);
   const rowsRef=useRef<Message[]|null>(null), actRef=useRef<Activity>(null), seq=useRef(0), applied=useRef(0), fastUntil=useRef(0);
   const awaiting=useRef<{botIds:Set<string>}|null>(null);
@@ -242,13 +244,44 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
       refresh(n=>n+1);
     }catch(e){notify(errorText(e));}
   }
+  function toBase64(bytes:Uint8Array){let out='';const step=0x8000;for(let i=0;i<bytes.length;i+=step)out+=String.fromCharCode(...bytes.subarray(i,i+step));return btoa(out);}
+  async function addFiles(list:FileList|null){
+    if(!list)return;
+    for(const file of Array.from(list)){
+      if(file.size===0){notify('That file is empty.');continue;}
+      if(file.size>50*1024*1024){notify('Attach files up to 50 MB.');continue;}
+      const id=`f-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+      setStaged(items=>[...items,{id,name:file.name,size:file.size,state:'uploading',progress:0}]);
+      try{
+        const {uploadId}=await rpc.call('uploadBegin',{threadId,botId:bot.id,name:file.name,sizeBytes:file.size});
+        const step=512*1024;let sent=0;
+        for(let offset=0;offset<file.size;offset+=step){
+          const slice=new Uint8Array(await file.slice(offset,Math.min(offset+step,file.size)).arrayBuffer());
+          await rpc.call('uploadChunk',{threadId,uploadId,base64:toBase64(slice)});
+          sent+=slice.length;
+          setStaged(items=>items.map(item=>item.id===id?{...item,progress:Math.round(sent/file.size*100)}:item));
+        }
+        setStaged(items=>items.map(item=>item.id===id?{...item,uploadId,state:'ready',progress:100}:item));
+      }catch(e){
+        setStaged(items=>items.map(item=>item.id===id?{...item,state:'error',error:errorText(e)}:item));
+      }
+    }
+  }
+  function dropFile(id:string){
+    const item=staged.find(s=>s.id===id);
+    if(item?.uploadId)void rpc.call('uploadAbort',{threadId,uploadId:item.uploadId}).catch(()=>undefined);
+    setStaged(items=>items.filter(s=>s.id!==id));
+  }
   async function send(){
     if(inFlight.current||changing||!draft.trim()||draft.length>16000)return;
+    if(staged.some(item=>item.state==='uploading')){notify('Wait for the upload to finish.');return;}
+    if(staged.some(item=>item.state==='error')){notify('Remove the failed attachment before sending.');return;}
+    const attachments=staged.filter(item=>item.state==='ready'&&item.uploadId).map(item=>({uploadId:item.uploadId!,name:item.name}));
     inFlight.current=true;setSending(true);notify('');
     try {
-      const outgoing=draft, r=await rpc.call('send',{threadId,botId:bot.id,text:outgoing});
+      const outgoing=draft, r=await rpc.call('send',{threadId,botId:bot.id,text:outgoing,...(attachments.length?{attachments}:{})});
       if(r.delivery==='cancelled')return;
-      edit('');
+      edit('');setStaged([]);
       if(r.delivery==='accepted'){
         const echoed:Message={id:`local-${r.messageId??Date.now()}`,role:'user',author:'You',text:outgoing};
         const next=rowsRef.current?[...rowsRef.current,echoed]:null;
@@ -278,9 +311,16 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     {picked&&<div className="rounded-md border border-border p-2"><p className="font-medium">Selected BB text</p><p className="max-h-16 overflow-auto whitespace-pre-wrap break-words">{picked.target}</p><Button disabled={sending||changing} variant="outline" size="sm" onClick={()=>{edit(draft?`${draft}\n\n${picked.target}`:picked.target);picked.clear();}}>Add to Grok draft</Button> <Button variant="ghost" size="sm" onClick={()=>picked.clear()}>Dismiss</Button></div>}
     <form className="gb-compose" onSubmit={e=>{e.preventDefault();void send();}}>
       <span role="status" className="gb-notice">{draft.length>16000?'Shorten this message to 16,000 characters.':notice}</span>
+      {staged.length>0&&<div className="gb-staged">{staged.map(item=><span key={item.id} className={item.state==='error'?'gb-chip gb-chip-error':'gb-chip'}>
+        <span className="gb-chip-name">{item.name}</span>
+        <span className="gb-chip-meta">{item.state==='uploading'?`${item.progress}%`:item.state==='error'?'failed':Math.max(1,Math.round(item.size/1024))+' KB'}</span>
+        <button type="button" onClick={()=>dropFile(item.id)} aria-label={`Remove ${item.name}`}>×</button>
+      </span>)}</div>}
       <div className="gb-bar">
+        <button type="button" className="gb-attach-btn" title="Attach images or files" aria-label="Attach images or files" disabled={sending||changing} onClick={()=>fileInput.current?.click()}><Icon name="Plus"/></button>
+        <input ref={fileInput} type="file" multiple hidden onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/>
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
-        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000} type="submit"><Icon name="ArrowUp"/></button>
+        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="ArrowUp"/></button>
       </div>
     </form></>;
 }

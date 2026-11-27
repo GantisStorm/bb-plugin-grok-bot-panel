@@ -459,12 +459,15 @@ export async function entries(session: Session, botId: string, limit: number, ro
 
 async function sendThroughBackend(state: State, body: Record<string, any>, signal?: AbortSignal): Promise<{ accepted: boolean }> {
   const method = 'SendGrokBotUserMessage';
+  const paths: string[] = Array.isArray(body.attachmentPaths) ? body.attachmentPaths : [];
+  const names: string[] = Array.isArray(body.attachmentNames) ? body.attachmentNames : [];
   const data = await backendCall(state, method, {
     agentId: body.agentId,
     messageId: body.clientNonce,
     text: body.prompt,
     sentAtMs: String(Date.now()),
     ...(body.replyToId === undefined ? {} : { replyToId: body.replyToId }),
+    ...(paths.length === 0 ? {} : { attachmentPaths: paths, attachmentNames: names.length === paths.length ? names : paths.map(p => p.split('/').pop() ?? 'attachment') }),
   }, { signal, observe: true });
   const delivery = typeof data?.delivery === 'string'
     ? data.delivery.replace(/^GROK_BOT_USER_MESSAGE_DELIVERY_/, '')
@@ -478,7 +481,111 @@ async function sendThroughBackend(state: State, body: Record<string, any>, signa
 
 export type Delivery = { delivery: 'accepted' | 'unknown'; messageId?: string };
 
-export async function send(session: Session, botId: string, prompt: string, signal?: AbortSignal): Promise<Delivery> {
+export type AttachmentRef = { path: string; name: string };
+
+
+// Attachments: the desktop app uploads chunks to storage through the backend, then the
+// prompt references the returned sandbox alias. Reading works the other way: the backend
+// returns short-lived signed URLs for aliases the Bot wrote.
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
+function storageTarget(target: unknown): { url: string; headers: Record<string, string> } {
+  const t = target as { url?: unknown; headers?: unknown } | null;
+  if (!t || typeof t.url !== 'string') throw new GatewayError('Grok Bot returned no upload target.');
+  let url: URL;
+  try { url = new URL(t.url); } catch { throw new GatewayError('Grok Bot returned an unusable upload target.'); }
+  if (url.protocol !== 'https:' || url.username || url.password) throw new GatewayError('Grok Bot returned an unusable upload target.');
+  const headers: Record<string, string> = {};
+  if (t.headers && typeof t.headers === 'object') {
+    for (const [k, v] of Object.entries(t.headers as Record<string, unknown>)) {
+      if (typeof v === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(k)) headers[k] = v;
+    }
+  }
+  return { url: url.href, headers };
+}
+
+async function putBytes(target: { url: string; headers: Record<string, string> }, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
+  const res = await fetch(target.url, { method: 'PUT', headers: target.headers, body: bytes as unknown as BodyInit, redirect: 'error', signal: deadline(signal) });
+  if (!res.ok) throw new GatewayError(`Attachment upload failed: ${res.status}. Nothing was sent.`, { status: res.status });
+}
+
+export async function uploadAttachment(session: Session, botId: string, file: { name: string; bytes: Uint8Array }, signal?: AbortSignal): Promise<string> {
+  const state = states.get(session);
+  if (!state) throw new GatewayError('Attachments need the desktop account session.');
+  if (file.bytes.length === 0) throw new GatewayError('That file is empty.');
+  if (file.bytes.length > MAX_ATTACHMENT_BYTES) throw new GatewayError('That file is larger than 50 MB.');
+  const target = await resolveRef(session, botId, signal);
+  if (target.id !== botId) throw new GatewayError('The attached Bot is no longer in this connection\'s roster. Reattach before continuing.');
+  const sha256Hex = createHash('sha256').update(file.bytes).digest('hex');
+  const begin = await backendCall(state, 'BeginGrokBotAttachmentUpload', {
+    agentId: target.id, fileName: file.name, sizeBytes: String(file.bytes.length),
+    supportsStoreAttachmentRefs: true, supportsMultipart: true, sha256Hex,
+  }, { signal });
+  if (begin?.refusal && !String(begin.refusal).endsWith('UNSPECIFIED')) throw new GatewayError('Grok Bot refused the attachment.');
+  const token: string = begin?.uploadToken;
+  if (!token) throw new GatewayError('Grok Bot returned no upload token.');
+  const abort = () => { void backendCall(state, 'AbortGrokBotAttachmentUpload', { uploadToken: token }, {}).catch(() => undefined); };
+  try {
+    const mode = String(begin.mode ?? '');
+    if (mode.endsWith('MULTIPART')) {
+      const sizeBytes = Number(begin.sizeBytes ?? file.bytes.length);
+      const partSize = Number(begin.partSizeBytes);
+      const partCount = Number(begin.partCount);
+      if (!Number.isSafeInteger(partSize) || partSize <= 0 || !Number.isSafeInteger(partCount) || partCount < 1) throw new GatewayError('Grok Bot returned an unusable upload layout.');
+      const numbers = Array.from({ length: partCount }, (_, i) => i + 1);
+      const presign = await backendCall(state, 'PresignGrokBotAttachmentUploadParts', {
+        uploadToken: token,
+        parts: numbers.map(partNumber => {
+          const offset = (partNumber - 1) * partSize;
+          const slice = file.bytes.subarray(offset, Math.min(offset + partSize, file.bytes.length));
+          return { partNumber, checksumSha256: createHash('sha256').update(slice).digest('base64') };
+        }),
+      }, { signal });
+      if (presign?.refusal && !String(presign.refusal).endsWith('UNSPECIFIED')) throw new GatewayError('Grok Bot refused the attachment parts.');
+      const targets = new Map<number, { url: string; headers: Record<string, string> }>();
+      for (const part of Array.isArray(presign?.parts) ? presign.parts : []) {
+        targets.set(Number(part?.partNumber), storageTarget(part?.target));
+      }
+      for (const partNumber of numbers) {
+        const partTarget = targets.get(partNumber);
+        if (!partTarget) throw new GatewayError('Grok Bot returned no target for an upload part.');
+        const offset = (partNumber - 1) * partSize;
+        await putBytes(partTarget, file.bytes.subarray(offset, Math.min(offset + partSize, sizeBytes)), signal);
+      }
+    } else {
+      await putBytes(storageTarget(begin.put), file.bytes, signal);
+    }
+    const done = await backendCall(state, 'CompleteGrokBotAttachmentUpload', { uploadToken: token }, { signal });
+    if (done?.refusal && !String(done.refusal).endsWith('UNSPECIFIED')) throw new GatewayError('Grok Bot refused the completed attachment.');
+    if (typeof done?.alias !== 'string' || !done.alias) throw new GatewayError('Grok Bot returned no attachment reference.');
+    return done.alias;
+  } catch (error) {
+    abort();
+    throw error;
+  }
+}
+
+export type AttachmentMedia = { url: string; contentType?: string };
+
+export async function attachmentReads(session: Session, botId: string, paths: string[], signal?: AbortSignal): Promise<Map<string, AttachmentMedia>> {
+  const out = new Map<string, AttachmentMedia>();
+  const state = states.get(session);
+  if (!state || paths.length === 0) return out;
+  const target = await resolveRef(session, botId, signal);
+  if (target.id !== botId) return out;
+  const data = await backendCall(state, 'ResolveGrokBotAttachmentReads', { agentId: target.id, paths }, { signal });
+  for (const read of Array.isArray(data?.reads) ? data.reads : []) {
+    if (typeof read?.path !== 'string' || typeof read?.url !== 'string') continue;
+    let u: URL;
+    try { u = new URL(read.url); } catch { continue; }
+    if (u.protocol !== 'https:' || u.username || u.password) continue;
+    if (!/^GROK_BOT_ATTACHMENT_READ_OUTCOME_STORE/.test(String(read.outcome ?? ''))) continue;
+    out.set(read.path, { url: u.href, ...(typeof read.contentType === 'string' ? { contentType: read.contentType } : {}) });
+  }
+  return out;
+}
+
+export async function send(session: Session, botId: string, prompt: string, signal?: AbortSignal, attachments: AttachmentRef[] = []): Promise<Delivery> {
   assertGatewayActive(signal);
   const target = await resolveRef(session, botId, signal);
   if (target.id !== botId) throw new GatewayError('The attached Bot is no longer in this connection\'s roster. Reattach before continuing.');
@@ -487,7 +594,7 @@ export async function send(session: Session, botId: string, prompt: string, sign
   let data: Record<string, any>;
   try {
     data = state
-      ? await sendThroughBackend(state, { agentId: target.id, prompt, clientNonce }, signal)
+      ? await sendThroughBackend(state, { agentId: target.id, prompt, clientNonce, attachmentPaths: attachments.map(a => a.path), attachmentNames: attachments.map(a => a.name) }, signal)
       : await gatewayCall(session, 'sendPrompt', { agentId: target.id, prompt, clientNonce }, { signal });
   } catch (error) {
     const status = (error as GatewayError).status;

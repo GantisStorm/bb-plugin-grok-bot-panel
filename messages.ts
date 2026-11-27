@@ -5,6 +5,7 @@ import { entryText } from './third-party/grok-bot-cli/entry-text';
 
 const name = z.object({ name: z.string().optional() }).nullish();
 const entry = z.object({ id: z.string(), kind: z.string().optional(), role: z.string().optional(), author: name, fromAgent: name, fromUser: name,
+  file_path: z.string().optional(), file_name: z.string().optional(), width: z.number().optional(), height: z.number().optional(),
   requestId: z.string().min(1).max(1024).nullish(), content: z.unknown().optional(), text: z.unknown().optional(), prompt: z.unknown().optional(), message: z.unknown().optional(), preview: z.string().optional() });
 const payload = z.object({ target: z.object({ name: z.string() }), transcript: z.object({ entries: z.array(z.unknown()) }) });
 const str = (v: unknown, max: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -14,9 +15,11 @@ function attachmentOf(m: Record<string, unknown> | null) {
   if (!m || (m.type !== 'attachment' && m.type !== 'video' && m.type !== 'audio' && m.type !== 'document')) return undefined;
   const name = str(m.file_name ?? m.filename ?? m.name, 200) ?? 'Attachment';
   const alt = str(m.alt ?? m.description, 1000);
+  const path = str(m.url ?? m.content, 2048);
   const kind = m.type === 'video' || /\.(mp4|mov|webm|m4v)$/i.test(name) ? 'video'
-    : m.type === 'audio' || /\.(mp3|wav|m4a|ogg|flac)$/i.test(name) ? 'audio' : 'file';
-  return { name, kind, ...(alt ? { alt } : {}) } as const;
+    : m.type === 'audio' || /\.(mp3|wav|m4a|ogg|flac)$/i.test(name) ? 'audio'
+    : /\.(png|jpe?g|gif|webp|avif)$/i.test(name) ? 'image' : 'file';
+  return { name, kind, ...(alt ? { alt } : {}), ...(path ? { path } : {}) } as const;
 }
 
 export function messages(value: unknown): Message[] {
@@ -28,6 +31,17 @@ export function messages(value: unknown): Message[] {
     const result = entry.safeParse(raw);
     if (!result.success) continue;
     const e = result.data;
+    // User uploads arrive as their own entry, batched with the prompt by clientNonce.
+    if (e.kind === 'user-attachment') {
+      const path = str(e.file_path, 2048), fileName = str(e.file_name, 200);
+      if (!path) continue;
+      const label = fileName ?? (path.split('/').pop() ?? 'Attachment');
+      const kind = /\.(mp4|mov|webm|m4v)$/i.test(label) ? 'video'
+        : /\.(mp3|wav|m4a|ogg|flac)$/i.test(label) ? 'audio'
+        : /\.(png|jpe?g|gif|webp|avif)$/i.test(label) ? 'image' : 'file';
+      out.push({ id: e.id, role: 'user', author: 'You', text: '', attachment: { name: label, kind, path } });
+      continue;
+    }
     if (e.kind && e.kind !== 'message' && e.kind !== 'send-message') continue;
     const role = e.kind === 'send-message' || e.fromAgent || e.role === 'assistant' ? 'bot' : e.role === 'user' ? 'user' : null;
     if (!role) continue;

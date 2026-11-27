@@ -39,6 +39,10 @@ This reuses an interface Grok Bot Desktop does not document or support, so a Des
 
 Videos, audio and files the Bot attaches cannot be played here — they stay in Grok Bot's sandbox — so each renders as a named card. Clicking it opens that conversation: the host launches Grok Bot on desktop, and a touch client hands the `grokbot://app/v1/agents/<id>` link to the app on the device.
 
+## Attachments
+
+Attach images, video, audio or documents with the `+` button in the composer; each file uploads to the Bot's own store (single PUT, or presigned multipart above 4 MB, 50 MB cap) and the message carries the returned sandbox path. Files the Bot sends back render in place — images and video through a short-lived signed URL refreshed on each transcript poll, other files as a card that opens Grok Bot.
+
 ## Platforms
 
 The plugin runs wherever BB's host daemon can run: **macOS and Windows** are the supported targets, because that is where Grok Bot Desktop signs in and stores its session. Linux is untested. Platform differences live in the host: the app-running check uses Launch Services on macOS, `tasklist` on Windows and `pgrep` on Linux, and the reply instruction uses whichever `bb` resolves on that machine (`BB_CLI` overrides it).

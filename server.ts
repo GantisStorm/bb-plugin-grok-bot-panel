@@ -189,9 +189,31 @@ export default function plugin(bb: BbPluginApi) {
       const {hostId}=await configured();
       return host.call('usage',{}, {hostId,signal:ctx.experimental_signal});
     },
-    async send({ threadId, botId, text }, ctx) {
+    async send({ threadId, botId, text, attachments }, ctx) {
+      if (attachments?.length) {
+        if (text.length > 16000) throw Error('Shorten the message to 16,000 characters.');
+        const { hostId, scope } = await bound(threadId, botId, ctx.experimental_signal);
+        const ready: { path: string; name: string }[] = [];
+        for (const item of attachments) {
+          const done = await host.call('uploadFinish', { uploadId: item.uploadId }, { hostId, signal: ctx.experimental_signal });
+          ready.push({ path: done.alias, name: done.name });
+        }
+        return host.call('send', { botId, text, expectedScope: scope, attachments: ready }, { hostId, signal: ctx.experimental_signal });
+      }
       const sent=await sendLinked(threadId,botId,text,ctx.experimental_signal);
       return sent?.receipt ?? {delivery:'cancelled' as const};
+    },
+    async uploadBegin({ threadId, botId, name, sizeBytes }, ctx) {
+      const { hostId } = await bound(threadId, botId, ctx.experimental_signal);
+      return host.call('uploadBegin', { botId, name, sizeBytes }, { hostId, signal: ctx.experimental_signal });
+    },
+    async uploadChunk({ uploadId, base64 }, ctx) {
+      const { hostId } = await configured();
+      return host.call('uploadChunk', { uploadId, base64 }, { hostId, signal: ctx.experimental_signal });
+    },
+    async uploadAbort({ uploadId }, ctx) {
+      const { hostId } = await configured();
+      return host.call('uploadAbort', { uploadId }, { hostId, signal: ctx.experimental_signal });
     },
   });
   bb.events.on("thread.deleted", async ({ thread }) => {

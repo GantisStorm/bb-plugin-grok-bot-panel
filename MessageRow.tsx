@@ -79,14 +79,20 @@ export function MessageRow({m,insert,decide,openInApp}:{m:Message;insert:(text:s
     {visible&&<div className="gb-bubble">{linkedText(visible)}</div>}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
-    {m.attachment&&<button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${m.attachment.name} in Grok Bot`}>
-      <span className="gb-attach-kind" aria-hidden="true">{m.attachment.kind==='video'?'▶':m.attachment.kind==='audio'?'♪':'▤'}</span>
-      <span className="gb-attach-body">
-        <strong>{m.attachment.name}</strong>
-        {m.attachment.alt&&<small>{m.attachment.alt}</small>}
-        <small className="gb-attach-note">Open in Grok Bot</small>
-      </span>
-    </button>}
+    {m.attachment&&(()=>{
+      const a=m.attachment, url=a.url?.startsWith('https://')?a.url:undefined;
+      if(url&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy"/><figcaption>{a.name}</figcaption></figure>;
+      if(url&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline/><figcaption>{a.name}</figcaption></figure>;
+      if(url&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata"/><figcaption>{a.name}</figcaption></figure>;
+      return <button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${a.name} in Grok Bot`}>
+        <span className="gb-attach-kind" aria-hidden="true">{a.kind==='video'?'▶':a.kind==='audio'?'♪':'▤'}</span>
+        <span className="gb-attach-body">
+          <strong>{a.name}</strong>
+          {a.alt&&<small>{a.alt}</small>}
+          <small className="gb-attach-note">Open in Grok Bot</small>
+        </span>
+      </button>;
+    })()}
     {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
   </div>;
 }
