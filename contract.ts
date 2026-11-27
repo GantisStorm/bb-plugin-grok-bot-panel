@@ -52,6 +52,7 @@ export type Usage = z.infer<typeof usageShape>;
 
 export const hostContract = defineRpcContract({
   desktopOpen: {input:z.object({}).strict(),output:z.literal(true)},
+  openAgent: {input:z.object({botId}).strict(),output:z.literal(true)},
   info: {input:z.object({}).strict(),output:z.object({platform:z.string().min(1).max(32),bbCommand:z.string().min(1).max(1024)}).strict()},
   session: {input:z.object({}).strict(),output:z.object({scope:z.string()}).strict()},
   roster: {input:z.object({}).strict(),output:z.object({scope:z.string(),bots:z.array(bot)}).strict()},
@@ -69,4 +70,5 @@ export const rpcContract = defineRpcContract({
   usage: { input: thread, output: usageShape },
   respondApproval: { input: thread.extend({ botId, entryId: z.string().min(1).max(1024), requestId: z.string().min(1).max(1024), kind: z.enum(['auto-review-approval','local-tool-permission']), decision: z.enum(['accept','decline']) }), output: z.object({ delivered: z.literal(true) }) },
   send: { input: thread.extend({ botId, text }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
+  openInDesktop: { input: thread.extend({ botId }), output: z.literal(true) },
 });

@@ -19,3 +19,17 @@ test('desktop gate checks the running app without launching it or invoking a CLI
   open = true;
   assert.equal(await harness.experimental_call('desktopOpen',{}),true);
 });
+
+test('openAgent deep-links the Bot conversation in Grok Bot', async t => {
+  const calls = [];
+  const mock = t.mock.method(childProcess, 'execFile', (bin, args, options, cb) => {
+    calls.push([bin, args]);
+    cb(null, '', '');
+  });
+  syncBuiltinESMExports();
+  const harness = experimental_createHostEntryHarness(host);
+  t.after(async () => {mock.mock.restore(); syncBuiltinESMExports(); await harness.experimental_dispose();});
+  const botId = 'cf9be42b-ba76-4313-9d7d-ef1780924f55';
+  assert.equal(await harness.experimental_call('openAgent', {botId}), true);
+  assert.deepEqual(calls.at(-1), ['/usr/bin/open', [`grokbot://app/v1/agents/${botId}`]]);
+});

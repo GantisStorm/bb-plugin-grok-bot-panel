@@ -72,21 +72,21 @@ function ApprovalCard({m,decide}:{m:Message;decide?:(m:Message,d:'accept'|'decli
     </div>
   </article>;
 }
-export function MessageRow({m,insert,decide}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void}) {
+export function MessageRow({m,insert,decide,openInApp}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openInApp?:()=>void}) {
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
     {visible&&<div className="gb-bubble">{linkedText(visible)}</div>}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
-    {m.attachment&&<figure className="gb-attach">
+    {m.attachment&&<button type="button" className="gb-attach" onClick={openInApp} disabled={!openInApp} title="Open in Grok Bot" aria-label={`Open ${m.attachment.name} in Grok Bot`}>
       <span className="gb-attach-kind" aria-hidden="true">{m.attachment.kind==='video'?'▶':m.attachment.kind==='audio'?'♪':'▤'}</span>
-      <figcaption>
+      <span className="gb-attach-body">
         <strong>{m.attachment.name}</strong>
         {m.attachment.alt&&<small>{m.attachment.alt}</small>}
-        <small className="gb-attach-note">{m.attachment.kind==='video'?'Video':m.attachment.kind==='audio'?'Audio':'File'} stays in Grok Bot</small>
-      </figcaption>
-    </figure>}
+        <small className="gb-attach-note">Open in Grok Bot</small>
+      </span>
+    </button>}
     {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
   </div>;
 }

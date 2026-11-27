@@ -37,6 +37,8 @@ The server stores the host and Bot identity per thread, not message bodies. No r
 
 This reuses an interface Grok Bot Desktop does not document or support, so a Desktop update can break reads or sends until the port is updated. A refused send is reported, never retried. If the app is signed out or the selected account changed, reattach the Bot.
 
+Videos, audio and files the Bot attaches cannot be played here — they stay in Grok Bot's sandbox — so each renders as a named card that opens that conversation in the desktop app.
+
 ## Platforms
 
 The plugin runs wherever BB's host daemon can run: **macOS and Windows** are the supported targets, because that is where Grok Bot Desktop signs in and stores its session. Linux is untested. Platform differences live in the host: the app-running check uses Launch Services on macOS, `tasklist` on Windows and `pgrep` on Linux, and the reply instruction uses whichever `bb` resolves on that machine (`BB_CLI` overrides it).

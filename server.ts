@@ -180,6 +180,11 @@ export default function plugin(bb: BbPluginApi) {
       await host.call('respondApproval',{botId,entryId,requestId,kind,decision,expectedScope:scope},{hostId,signal:ctx.experimental_signal});
       return {delivered:true as const};
     },
+    async openInDesktop({ threadId, botId }, ctx) {
+      const {hostId}=await bound(threadId,botId,ctx.experimental_signal);
+      await host.call('openAgent',{botId},{hostId,signal:ctx.experimental_signal});
+      return true as const;
+    },
     async usage(_, ctx) {
       const {hostId}=await configured();
       return host.call('usage',{}, {hostId,signal:ctx.experimental_signal});
