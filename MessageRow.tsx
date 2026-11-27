@@ -1,0 +1,85 @@
+import { useState, type ReactNode } from 'react';
+import { Icon } from './components/ui/icon';
+import type { Card, Message } from './contract';
+
+const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
+function age(ms: number) {
+  const minutes = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  return minutes < 1 ? 'now' : minutes < 60 ? `${minutes}m` : minutes < 1440 ? `${Math.floor(minutes/60)}h` : new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+function linkedText(text: string) {
+  const pieces: ReactNode[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/\[([^\]\n]+)\]\(<?(https:\/\/[^\s<>()]+)>?\)/g)) {
+    const [raw,label,link] = match;
+    pieces.push(text.slice(end,match.index));
+    try {
+      const u = new URL(link);
+      if (u.protocol !== 'https:' || u.username || u.password) throw Error();
+      pieces.push(<a className="gb-reference" key={match.index} href={u.href} target="_blank" rel="noopener noreferrer">{['x.com','twitter.com'].includes(u.hostname)&&<span aria-hidden="true">𝕏 </span>}{label}</a>);
+    } catch { pieces.push(raw); }
+    end = match.index + raw.length;
+  }
+  pieces.push(text.slice(end));
+  return pieces;
+}
+function Photo({url,alt,href}:{url:string;alt:string;href:string}) {
+  const [failed,setFailed] = useState(false);
+  return <a className="gb-photo" href={href} target="_blank" rel="noopener noreferrer">{failed ? 'Image unavailable · Open original' : <img src={url} alt={alt} referrerPolicy="no-referrer" onError={()=>setFailed(true)} />}</a>;
+}
+const metrics = [
+  ['replies','M20 12a7 7 0 0 1-7 7H9l-5 3v-6a7 7 0 0 1 5-12h4a7 7 0 0 1 7 8Z'],
+  ['reposts','m3 9 4-4 4 4 M7 5v10a3 3 0 0 0 3 3h4 M21 15l-4 4-4-4 M17 19V9a3 3 0 0 0-3-3h-4'],
+  ['likes','M20.5 5.8a5 5 0 0 0-7.2 0L12 7.2l-1.3-1.4a5 5 0 0 0-7.2 7L12 21l8.5-8.2a5 5 0 0 0 0-7Z'],
+  ['views','M4 20v-6 M9 20V7 M14 20V3 M19 20V10'],
+] as const;
+function XCard({card}:{card:Card}) {
+  const {author} = card;
+  const [noAvatar,hideAvatar] = useState(false);
+  const url = `https://x.com/${author.username}${card.kind==='post'?`/status/${card.id}`:''}`;
+  return <article className="gb-xcard" aria-label={card.kind==='post'?`Post by @${author.username}`:`X profile of @${author.username}`}>
+    <a className="gb-byline" href={url} target="_blank" rel="noopener noreferrer">
+      {author.avatarUrl&&!noAvatar?<img src={author.avatarUrl} alt="" referrerPolicy="no-referrer" onError={()=>hideAvatar(true)}/>:<span className="gb-monogram" aria-hidden="true">{author.name.slice(0,1)}</span>}
+      <span className="gb-author"><strong>{author.name}</strong><small>@{author.username}{card.kind==='post'&&card.createdAtMs!=null&&<> · <time dateTime={new Date(card.createdAtMs).toISOString()}>{age(card.createdAtMs)}</time></>}</small></span><Icon name="ExternalLink" className="gb-open"/>
+    </a>
+    <p>{card.kind==='post'?card.text:card.bio}</p>
+    {card.kind==='post'&&card.quoted&&<article className="gb-quote" aria-label={`Quoted post by @${card.quoted.author.username}`}>
+      <div className="gb-quote-head"><strong>{card.quoted.author.name}</strong><small>@{card.quoted.author.username}{card.quoted.createdAtMs!=null&&<> · <time dateTime={new Date(card.quoted.createdAtMs).toISOString()}>{age(card.quoted.createdAtMs)}</time></>}</small></div>
+      {card.quoted.text&&<p>{card.quoted.text}</p>}
+      {card.quoted.media.map((m,i)=><Photo key={m.url} url={m.url} href={m.url} alt={m.alt || `Image ${i+1} in the quoted post`}/>)}
+    </article>}
+    {card.kind==='post'&&<>{card.media.map((m,i)=><Photo key={m.url} url={m.url} href={m.url} alt={m.alt || `Image ${i+1} in @${author.username}’s post`}/>)}
+    {card.metrics&&<footer>{metrics.map(([field,path])=>{const n=card.metrics?.[field];return n==null?null:<span key={field} title={`${n.toLocaleString()} ${field}`} aria-label={`${n} ${field}`}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>{compact.format(n)}</span>;})}</footer>}</>}
+  </article>;
+}
+function ApprovalCard({m,decide}:{m:Message;decide?:(m:Message,d:'accept'|'decline')=>void}) {
+  const [confirm,setConfirm]=useState<'accept'|'decline'|null>(null);
+  const a=m.approval!;
+  return <article className="gb-approval" aria-label="Grok Bot approval needed">
+    <header><strong>Approval needed</strong><small>{a.type==='local-tool-permission'?'Local tool permission':'Auto-review'}</small></header>
+    {a.summary&&<p>{a.summary}</p>}
+    {a.command&&<pre>{a.command}</pre>}
+    {a.detail&&<p className="gb-approval-detail">{a.detail}</p>}
+    <div className="gb-approval-actions">
+      {confirm?<>
+        <span>Send “{confirm}” to Grok?</span>
+        <button type="button" className="gb-approve" onClick={()=>{const d=confirm;setConfirm(null);decide?.(m,d);}}>Confirm {confirm}</button>
+        <button type="button" onClick={()=>setConfirm(null)}>Cancel</button>
+      </>:<>
+        <button type="button" className="gb-approve" onClick={()=>setConfirm('accept')}>Accept once</button>
+        <button type="button" onClick={()=>setConfirm('decline')}>Decline</button>
+      </>}
+    </div>
+  </article>;
+}
+export function MessageRow({m,insert,openThread,decide}:{m:Message;insert:(text:string)=>void;openThread?:()=>void;decide?:(m:Message,d:'accept'|'decline')=>void}) {
+  if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
+  const visible = m.image && (m.text === m.image.url || m.text === 'Attachment — open in Grok Bot') ? '' : m.text.slice(0,m.cardsStart).trimEnd();
+  return <div className={`gb-row gb-${m.role}`}>
+    {visible&&<div className="gb-bubble">{linkedText(visible)}</div>}
+    {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
+    {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
+    {openThread&&<button type="button" className="gb-open-thread" onClick={openThread} title="Open message thread" aria-label="Open message thread"><Icon name="MessageSquare"/></button>}
+    {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
+  </div>;
+}

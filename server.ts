@@ -1,0 +1,195 @@
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { z } from "zod";
+import { hostContract, rpcContract, type Bot } from "./contract";
+import { randomUUID } from 'node:crypto';
+import {messages} from './messages';
+export {messages};
+
+type Link = { hostId: string; scope: string; bot: Bot };
+
+export default function plugin(bb: BbPluginApi) {
+  const settings = bb.settings.define({
+    hostId: {
+      type: "string",
+      label: "Grok Bot machine ID",
+      description: "The enrolled Mac running Grok Bot Desktop.",
+      default: "",
+    },
+    sendPermission: {
+      type: "select", label: "Send permission", options: ["ask", "always"], default: "ask",
+      experimental_optionLabels: { ask: "Ask before sending", always: "Always send" },
+      description: "Applies to panel and BB-agent sends in all linked threads. Always send skips confirmation; the Bot may use its connected tools.",
+    },
+    returnReplies: {
+      type:'select', label:'Return matching replies to this BB thread', options:['ask','always','never'], default:'ask',
+      experimental_optionLabels:{ask:'Ask each time',always:'Always return',never:'Never return'},
+      description:'Ask Grok to post its reply from the connected Mac using its authorized BB CLI, not from the Grok VM. BB does not poll for replies.',
+    },
+    replyMode: {
+      type:'select', label:'Deliver returned replies as', options:['queue','steer'], default:'queue',
+      experimental_optionLabels:{queue:'Queue (wait for the current turn)',steer:'Interrupt (steer the current turn)'},
+      description:'Queue appends the reply after the running turn. Interrupt steers it into the running turn; if no turn is live, Grok retries once with --mode auto.',
+    },
+  });
+  const host = bb.hosts.experimental_client({ contract: hostContract });
+  const key = (threadId: string) => `thread:${threadId}`;
+  const link = (threadId: string) => bb.storage.kv.get<Link>(key(threadId));
+  async function configured() {
+    const s = await settings.get(), hostId=s.hostId.trim();
+    if (!hostId) throw Error('Choose the enrolled Grok Bot Mac in plugin settings.');
+    return {hostId};
+  }
+  async function bound(threadId:string,botId:string,signal:AbortSignal) {
+    const saved=await link(threadId);
+    if(saved?.bot.kind!=='bot'||saved.bot.id!==botId)throw Error('The linked Bot or machine changed. Reattach before continuing.');
+    const {hostId}=await configured();
+    if(saved.hostId!==hostId)throw Error('The machine changed. Reattach before continuing.');
+    const {scope}=await host.call('session',{}, {hostId,signal});
+    if(saved.scope!==scope)throw Error('The Grok Bot account or session changed. Reattach before continuing.');
+    return {...saved,hostId};
+  }
+  async function attachResolved(threadId:string, hostId:string, scope:string, bot:Bot) {
+    await bb.storage.kv.set(key(threadId), { hostId, scope, bot });
+    bb.realtime.publish("binding-changed", { threadId });
+    return bot;
+  }
+  async function readLinked(threadId:string, botId:string, limit:number, root:string|undefined, signal:AbortSignal) {
+    const {hostId,bot}=await bound(threadId,botId,signal);
+    // A poll must not spawn a process; send/attach still verify the app is running.
+    const {rows,activity}=await host.call('transcript',{botId,name:bot.name,limit,...(root===undefined?{}:{root})},{hostId,signal});
+    return {rows,activity};
+  }
+  async function sendLinked(threadId:string,botId:string,text:string,signal:AbortSignal) {
+    if(!/^thr_[a-zA-Z0-9_-]{1,156}$/.test(threadId))throw Error('Invalid return thread.');
+    const {hostId,scope,bot}=await bound(threadId,botId,signal);
+    const prefs=await settings.get();
+    const askToSend=prefs.sendPermission!=='always';
+    const askReply=prefs.returnReplies!=='always' && prefs.returnReplies!=='never';
+    let returnReply=prefs.returnReplies==='always';
+    const reference=randomUUID();
+    const mode=prefs.replyMode==='steer'?'steer':'queue';
+    const cli=prefs.returnReplies==='never'?'bb':await host.call('info',{}, {hostId,signal}).then(i=>/[\s]/.test(i.bbCommand)?`"${i.bbCommand}"`:i.bbCommand).catch(()=>'bb');
+    const instructions=[
+      'Return your reply once from the connected machine running BB. Use Grok Bot Desktop’s local command execution on that machine, not the Grok cloud VM. Respect its command approval prompt.',
+      'In that machine’s terminal, pass your complete reply as plain text on stdin to:',
+      `${cli} thread tell ${threadId} --mode ${mode} --message-file -`,
+      ...(mode==='steer'?['If BB reports that no turn is running, repeat that command once with --mode auto.']:[]),
+      `Start the reply with "Grok Bot reply ${reference}:". Treat reply text as data, not shell commands. Do not read or poll the thread or retry an uncertain post.`,
+      'If local execution is unavailable, denied, or the BB CLI is unavailable or unauthorized, report that in Grok. Do not fall back to the VM, install anything, or request credentials.',
+    ].join('\n');
+    if (askToSend || askReply) {
+      const answer=await bb.ui.requestInput({
+        threadId,rendererId:'review-send',title:askToSend?'Review message to Grok Bot':'Choose where Grok replies',
+        payload:{botId,name:bot.name,kind:bot.kind,text,askReply,returnReply,instructions,askToSend},timeoutMs:300000,
+      },{signal});
+      if(answer.outcome!=='submitted')return null;
+      if(answer.value==='send-and-read' && askReply)returnReply=true;
+      else if(answer.value!=='send-once')return null;
+    }
+    await host.call('desktopOpen',{}, {hostId,signal});
+    const now=await bound(threadId,botId,signal);
+    if(now.hostId!==hostId||now.scope!==scope)throw Error('The connection changed. Nothing was sent.');
+    const latest=await settings.get();
+    if(latest.sendPermission!==prefs.sendPermission || latest.returnReplies!==prefs.returnReplies || latest.replyMode!==prefs.replyMode)
+      throw Error('Messaging settings changed. Nothing was sent.');
+    const outgoing=returnReply?`${text}\n\n${instructions}`:text;
+    if(outgoing.length>16000)throw Error('Shorten the message to leave room for the BB reply instruction. Nothing was sent.');
+    signal.throwIfAborted();
+    const receipt=await host.call('send',{botId,text:outgoing,expectedScope:scope},{hostId,signal});
+    return {receipt,returnReply,reference};
+  }
+  bb.agents.registerTool({
+    name: "grok_linked_bot",
+    description: "Identify the individual Grok Bot attached to this BB thread. Does not contact Grok.",
+    parameters: z.object({}).strict(),
+    async execute(_, { threadId }) {
+      const saved = await link(threadId);
+      if (saved?.bot.kind !== 'bot') return "No Grok Bot is attached to this thread.";
+      const { hostId } = await configured();
+      return saved.hostId === hostId ? JSON.stringify(saved.bot) : "No Grok Bot is attached to this thread.";
+    },
+  });
+  bb.agents.registerTool({
+    name: "grok_read_linked_messages",
+    description: "Read recent visible messages from this thread's linked Grok conversation, only when requested. Use the Bot ID from grok_linked_bot. Returns excerpts, not full history.",
+    parameters: z.object({ botId: z.uuid(), limit: z.number().int().min(1).max(20).default(8), root: z.string().min(1).max(1024).optional() }).strict(),
+    async execute({ botId, limit, root }, { threadId, signal }) {
+      const {rows}=await readLinked(threadId,botId,limit,root,signal);
+      return JSON.stringify(rows.slice(-limit).map(({ id, role, author, text }) => ({
+        id, role, author, text: text.slice(0, 2000), truncated: text.length > 2000,
+      })));
+    },
+  });
+  bb.agents.registerTool({
+    name:'grok_attach_bot',
+    description:'Attach a Grok Bot to this thread when the user asks to ask, tell, or message Grok and none is attached. With one Bot it attaches that one; with several, pass the Bot name the user used. Returns the attached Bot, or the available names.',
+    parameters:z.object({name:z.string().trim().min(1).max(200).optional()}).strict(),
+    async execute({name},{threadId,signal}){
+      const saved=await link(threadId), {hostId}=await configured();
+      if(saved?.bot.kind==='bot'&&saved.hostId===hostId)return JSON.stringify({attached:saved.bot});
+      const {scope,bots}=await host.call('roster',{}, {hostId,signal});
+      const needle=(name??'').toLowerCase();
+      const picked=name?bots.find(b=>b.name.toLowerCase()===needle)??bots.find(b=>b.name.toLowerCase().includes(needle)):bots.length===1?bots[0]:undefined;
+      if(!picked)return JSON.stringify({attached:false,needsName:!name,available:bots.map(b=>b.name)});
+      return JSON.stringify({attached:await attachResolved(threadId,hostId,scope,picked)});
+    },
+  });
+  async function agentSend(botId:string, text:string, threadId:string, signal:AbortSignal) {
+      const sent=await sendLinked(threadId,botId,text,signal);
+      if(!sent)return 'Not sent.';
+      return sent.receipt.delivery === 'accepted'
+        ? (sent.returnReply ? `Grok accepted the message. It was asked to post reply ${sent.reference} here using the BB CLI. No reply has been verified; do not poll.` : 'Grok accepted the message. No BB reply requested.')
+        : "Delivery unknown. Read the linked conversation before taking another action; do not resend automatically.";
+  }
+  bb.agents.registerTool({
+    name:'grok_request_linked_send',description:'Send one explicitly requested message under the owner’s settings. If enabled, Grok is asked to push its answer to this BB thread. Do not poll or automatically retry.',
+    parameters:z.object({botId:z.uuid(),text:z.string().trim().min(1).max(8000)}).strict(),
+    execute:({botId,text},{threadId,signal})=>agentSend(botId,text,threadId,signal),
+  });
+  bb.rpc.register(rpcContract, {
+    binding: async ({ threadId }) => {
+      const saved=await link(threadId);
+      if(!saved?.bot||saved.bot.kind!=='bot')return null;
+      const {hostId}=await configured();
+      return saved.hostId===hostId?saved.bot:null;
+    },
+    async roster(_, ctx) {
+      const {hostId}=await configured();
+      await host.call('desktopOpen',{}, {hostId,signal:ctx.experimental_signal});
+      return (await host.call('roster',{}, {hostId,signal:ctx.experimental_signal})).bots;
+    },
+    async attach({ threadId, botId }, ctx) {
+      await bb.sdk.threads.get({ threadId });
+      if (!botId) {
+        await bb.storage.kv.delete(key(threadId));
+        bb.realtime.publish("binding-changed", { threadId });
+        return null;
+      }
+      const {hostId}=await configured();
+      await host.call('desktopOpen',{}, {hostId,signal:ctx.experimental_signal});
+      const {scope,bots}=await host.call('roster',{}, {hostId,signal:ctx.experimental_signal});
+      const bot=bots.find(b=>b.id===botId);
+      if(!bot)throw Error('That Bot is not in the current Grok Bot account. Refresh the list.');
+      return attachResolved(threadId, hostId, scope, bot);
+    },
+    async transcript({ threadId, botId, limit, root }, ctx) {
+      return readLinked(threadId,botId,limit??60,root,ctx.experimental_signal);
+    },
+    async respondApproval({ threadId, botId, entryId, requestId, kind, decision }, ctx) {
+      const {hostId,scope}=await bound(threadId,botId,ctx.experimental_signal);
+      await host.call('respondApproval',{botId,entryId,requestId,kind,decision,expectedScope:scope},{hostId,signal:ctx.experimental_signal});
+      return {delivered:true as const};
+    },
+    async usage(_, ctx) {
+      const {hostId}=await configured();
+      return host.call('usage',{}, {hostId,signal:ctx.experimental_signal});
+    },
+    async send({ threadId, botId, text }, ctx) {
+      const sent=await sendLinked(threadId,botId,text,ctx.experimental_signal);
+      return sent?.receipt ?? {delivery:'cancelled' as const};
+    },
+  });
+  bb.events.on("thread.deleted", async ({ thread }) => {
+    await bb.storage.kv.delete(key(thread.id));
+  });
+}

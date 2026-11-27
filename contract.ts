@@ -1,0 +1,71 @@
+import { defineRpcContract } from '@get-bb/plugin-sdk';
+import { z } from 'zod';
+
+const botId = z.uuid();
+const bot = z.object({
+  id: botId, name: z.string(), kind: z.literal('bot'),
+  title: z.string().max(200).optional(),
+  avatarColor: z.string().max(32).optional(),
+});
+const activity = z.enum(['thinking','working','typing','needs-input']).nullable();
+export type Activity = z.infer<typeof activity>;
+const author = z.object({ username: z.string().regex(/^[a-zA-Z0-9_]{1,15}$/), name: z.string(), avatarUrl: z.string().optional() });
+const count = z.number().int().nonnegative().optional();
+const mediaItem = z.object({ url: z.string(), alt: z.string().optional() });
+const quoted = z.object({
+  author, text: z.string(), media: z.array(mediaItem),
+  createdAtMs: z.number().int().nonnegative().max(8640000000000000).optional(),
+});
+export type Quoted = z.infer<typeof quoted>;
+const post = z.object({
+  kind: z.literal('post'), id: z.string().regex(/^\d{1,22}$/), author, text: z.string(),
+  createdAtMs: z.number().int().nonnegative().max(8640000000000000).optional(),
+  metrics: z.object({ replies: count, reposts: count, likes: count, views: count }).optional(),
+  media: z.array(mediaItem), quoted: quoted.optional(),
+});
+const profile = z.object({ kind: z.literal('profile'), author, bio: z.string().optional() });
+export const cardSchema = z.discriminatedUnion('kind', [post, profile]);
+export type Card = z.infer<typeof cardSchema>;
+const approval = z.object({
+  entryId: z.string().min(1).max(1024), requestId: z.string().min(1).max(1024),
+  type: z.enum(['auto-review-approval', 'local-tool-permission']),
+  summary: z.string().max(2000).optional(), command: z.string().max(2000).optional(), detail: z.string().max(4000).optional(),
+});
+const message = z.object({
+  requestId: z.string().min(1).max(1024).optional(),
+  id: z.string(), author: z.string(), role: z.enum(['user', 'bot', 'other']), text: z.string(),
+  cards: z.array(cardSchema).optional(), cardsStart: z.number().int().nonnegative().optional(),
+  image: z.object({ url: z.string(), alt: z.string() }).optional(),
+  approval: approval.optional(),
+});
+const delivery = z.object({ delivery: z.enum(['accepted', 'unknown']), messageId: z.string().min(1).max(1024).optional() });
+const text = z.string().trim().min(1).max(16000);
+const limit = z.number().int().min(1).max(200).optional();
+const root = z.string().min(1).max(1024).optional();
+const thread = z.object({ threadId: z.string().regex(/^thr_[a-zA-Z0-9_-]+$/).max(160) }).strict();
+export type Bot = z.infer<typeof bot>;
+export type Message = z.infer<typeof message>;
+
+const usageShape = z.object({ percent: z.number(), resetsAt: z.string().optional(), plan: z.string().optional(), blocked: z.boolean().optional(), available: z.boolean().optional(), billingUrl: z.string().max(2048).optional() });
+export type Usage = z.infer<typeof usageShape>;
+
+export const hostContract = defineRpcContract({
+  desktopOpen: {input:z.object({}).strict(),output:z.literal(true)},
+  info: {input:z.object({}).strict(),output:z.object({platform:z.string().min(1).max(32),bbCommand:z.string().min(1).max(1024)}).strict()},
+  session: {input:z.object({}).strict(),output:z.object({scope:z.string()}).strict()},
+  roster: {input:z.object({}).strict(),output:z.object({scope:z.string(),bots:z.array(bot)}).strict()},
+  transcript: {input:z.object({botId,name:z.string().min(1).max(200),limit,root}).strict(),output:z.object({rows:z.array(message),activity}).strict()},
+  usage: {input:z.object({}).strict(),output:usageShape},
+  respondApproval: {input:z.object({botId,entryId:z.string().min(1).max(1024),requestId:z.string().min(1).max(1024),kind:z.enum(['auto-review-approval','local-tool-permission']),decision:z.enum(['accept','decline']),expectedScope:z.string().min(1)}).strict(),output:z.object({delivered:z.literal(true)}).strict()},
+  send: {input:z.object({botId,text,expectedScope:z.string().min(1)}).strict(),output:delivery},
+});
+
+export const rpcContract = defineRpcContract({
+  binding: { input: thread, output: bot.nullable() },
+  roster: { input: thread, output: z.array(bot) },
+  attach: { input: thread.extend({ botId: botId.nullable() }), output: bot.nullable() },
+  transcript: { input: thread.extend({ botId, limit, root }), output: z.object({rows:z.array(message),activity}) },
+  usage: { input: thread, output: usageShape },
+  respondApproval: { input: thread.extend({ botId, entryId: z.string().min(1).max(1024), requestId: z.string().min(1).max(1024), kind: z.enum(['auto-review-approval','local-tool-permission']), decision: z.enum(['accept','decline']) }), output: z.object({ delivered: z.literal(true) }) },
+  send: { input: thread.extend({ botId, text }), output: z.union([delivery,z.object({delivery:z.literal('cancelled')})]) },
+});
