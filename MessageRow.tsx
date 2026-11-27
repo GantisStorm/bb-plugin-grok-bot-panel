@@ -23,9 +23,11 @@ function linkedText(text: string) {
   pieces.push(text.slice(end));
   return pieces;
 }
-function Photo({url,alt,href}:{url:string;alt:string;href:string}) {
+function Photo({url,alt,onOpen}:{url:string;alt:string;onOpen?:(src:string,alt:string)=>void}) {
   const [failed,setFailed] = useState(false);
-  return <a className="gb-photo" href={href} target="_blank" rel="noopener noreferrer">{failed ? 'Image unavailable · Open original' : <img src={url} alt={alt} referrerPolicy="no-referrer" onError={()=>setFailed(true)} />}</a>;
+  return <button type="button" className="gb-photo" title={alt} aria-label={alt} onClick={()=>{if(!failed)onOpen?.(url,alt);}} disabled={!onOpen}>
+    {failed ? 'Image unavailable' : <img src={url} alt={alt} referrerPolicy="no-referrer" onError={()=>setFailed(true)} />}
+  </button>;
 }
 const metrics = [
   ['replies','M20 12a7 7 0 0 1-7 7H9l-5 3v-6a7 7 0 0 1 5-12h4a7 7 0 0 1 7 8Z'],
@@ -33,7 +35,7 @@ const metrics = [
   ['likes','M20.5 5.8a5 5 0 0 0-7.2 0L12 7.2l-1.3-1.4a5 5 0 0 0-7.2 7L12 21l8.5-8.2a5 5 0 0 0 0-7Z'],
   ['views','M4 20v-6 M9 20V7 M14 20V3 M19 20V10'],
 ] as const;
-function XCard({card}:{card:Card}) {
+function XCard({card,openImage}:{card:Card;openImage?:(src:string,alt:string|undefined,name:string)=>void}) {
   const {author} = card;
   const [noAvatar,hideAvatar] = useState(false);
   const url = `https://x.com/${author.username}${card.kind==='post'?`/status/${card.id}`:''}`;
@@ -46,9 +48,9 @@ function XCard({card}:{card:Card}) {
     {card.kind==='post'&&card.quoted&&<article className="gb-quote" aria-label={`Quoted post by @${card.quoted.author.username}`}>
       <div className="gb-quote-head"><strong>{card.quoted.author.name}</strong><small>@{card.quoted.author.username}{card.quoted.createdAtMs!=null&&<> · <time dateTime={new Date(card.quoted.createdAtMs).toISOString()}>{age(card.quoted.createdAtMs)}</time></>}</small></div>
       {card.quoted.text&&<p>{card.quoted.text}</p>}
-      {card.quoted.media.map((m,i)=><Photo key={m.url} url={m.url} href={m.url} alt={m.alt || `Image ${i+1} in the quoted post`}/>)}
+      {card.quoted.media.map((m,i)=><Photo key={m.url} url={m.url} alt={m.alt || `Image ${i+1} in the quoted post`} onOpen={openImage?((src,alt)=>openImage(src,alt,alt)):undefined}/>)}
     </article>}
-    {card.kind==='post'&&<>{card.media.map((m,i)=><Photo key={m.url} url={m.url} href={m.url} alt={m.alt || `Image ${i+1} in @${author.username}’s post`}/>)}
+    {card.kind==='post'&&<>{card.media.map((m,i)=><Photo key={m.url} url={m.url} alt={m.alt || `Image ${i+1} in @${author.username}’s post`} onOpen={openImage?((src,alt)=>openImage(src,alt,alt)):undefined}/>)}
     {card.metrics&&<footer>{metrics.map(([field,path])=>{const n=card.metrics?.[field];return n==null?null:<span key={field} title={`${n.toLocaleString()} ${field}`} aria-label={`${n} ${field}`}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>{compact.format(n)}</span>;})}</footer>}</>}
   </article>;
 }
@@ -94,8 +96,8 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile}:{m:Mess
     {visible&&<div className="gb-bubble gb-bubble-open" role="button" tabIndex={0} title="Open message"
       onClick={e=>{if((e.target as HTMLElement).closest('a'))return;if((window.getSelection()?.toString()??'').trim())return;openText?.(visible);}}
       onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}}>{linkedText(visible)}</div>}
-    {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c}/>)}
-    {m.image&&<Photo key={m.image.url} url={m.image.url} href={m.image.url} alt={m.image.alt}/>}
+    {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c} openImage={openImage}/>)}
+    {m.image&&<Photo key={m.image.url} url={m.image.url} alt={m.image.alt} onOpen={openImage?((src,alt)=>openImage(src,alt,alt)):undefined}/>}
     {m.attachment&&<Media a={m.attachment} openFile={openFile} openImage={openImage}/>}
     {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
   </div>;
