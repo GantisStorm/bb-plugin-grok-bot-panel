@@ -72,12 +72,12 @@ function ApprovalCard({m,decide}:{m:Message;decide?:(m:Message,d:'accept'|'decli
     </div>
   </article>;
 }
-function Media({a,openFile,openImage}:{a:NonNullable<Message['attachment']>;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void;openImage?:(src:string,alt:string)=>void}) {
+function Media({a,openFile,openImage}:{a:NonNullable<Message['attachment']>;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void;openImage?:(src:string,alt:string|undefined,name:string)=>void}) {
   const [failed,setFailed]=useState(false);
   const url=a.url?.startsWith('https://')?a.url:undefined;
-  if(url&&!failed&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy" onError={()=>setFailed(true)} role="button" tabIndex={0} title="Open image" onClick={()=>openImage?.(url,a.alt??a.name)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openImage?.(url,a.alt??a.name);}}}/><figcaption>{a.name}</figcaption></figure>;
-  if(url&&!failed&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
-  if(url&&!failed&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata" onError={()=>setFailed(true)}/><figcaption>{a.name}</figcaption></figure>;
+  if(url&&!failed&&a.kind==='image')return <figure className="gb-media"><img src={url} alt={a.alt??a.name} referrerPolicy="no-referrer" loading="lazy" onError={()=>setFailed(true)} role="button" tabIndex={0} title={a.name} onClick={()=>openImage?.(url,a.alt?.trim()||undefined,a.name)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openImage?.(url,a.alt?.trim()||undefined,a.name);}}}/></figure>;
+  if(url&&!failed&&a.kind==='video')return <figure className="gb-media"><video src={url} controls preload="metadata" playsInline title={a.name} aria-label={a.name} onError={()=>setFailed(true)}/></figure>;
+  if(url&&!failed&&a.kind==='audio')return <figure className="gb-media"><audio src={url} controls preload="metadata" title={a.name} aria-label={a.name} onError={()=>setFailed(true)}/></figure>;
   return <button type="button" className="gb-attach" onClick={()=>openFile?.(a.name,a.alt,url)} disabled={!openFile} title={`Open ${a.name}`} aria-label={`Open ${a.name}`}>
     <span className="gb-attach-kind" aria-hidden="true">{a.kind==='video'?'▶':a.kind==='audio'?'♪':'▤'}</span>
     <span className="gb-attach-body">
@@ -87,7 +87,7 @@ function Media({a,openFile,openImage}:{a:NonNullable<Message['attachment']>;open
     </span>
   </button>;
 }
-export function MessageRow({m,insert,decide,openText,openImage,openFile}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openText?:(text:string)=>void;openImage?:(src:string,alt:string)=>void;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void}) {
+export function MessageRow({m,insert,decide,openText,openImage,openFile}:{m:Message;insert:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openText?:(text:string)=>void;openImage?:(src:string,alt:string|undefined,name:string)=>void;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void}) {
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>

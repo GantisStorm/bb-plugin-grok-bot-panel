@@ -173,7 +173,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const searching=search!==null, needle=search?.trim().toLowerCase();
   const visibleRows=needle ? rows?.filter(row=>matchesMessage(row,needle)) : rows;
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
-  const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
+  const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
   const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -317,7 +317,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openText={text=>setViewer({text})} openImage={(src,alt)=>setViewer({src,alt})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>
@@ -338,7 +338,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </form>
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
       <div className="gb-viewer-inner" onClick={e=>e.stopPropagation()}>
-        {viewer.src?<img src={viewer.src} alt={viewer.alt??''}/>
+        {viewer.src?<div className="gb-viewer-media">{viewer.name&&<strong>{viewer.name}</strong>}<img src={viewer.src} alt={viewer.alt??viewer.name??''}/>{viewer.alt&&<p>{viewer.alt}</p>}</div>
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
