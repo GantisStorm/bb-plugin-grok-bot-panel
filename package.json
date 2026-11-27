@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-grok-bot-panel",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "type": "module",
   "files": [
     "dist/*.js",
@@ -25,9 +25,6 @@
       "icon": "./assets/grok-bot.svg",
       "logo": {
         "light": "./assets/grok-bot.png"
-      },
-      "experimental_icons": {
-        "bot-mark": "./assets/grok-bot.svg"
       }
     },
     "server": "./server.ts",
