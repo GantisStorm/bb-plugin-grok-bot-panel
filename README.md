@@ -12,7 +12,7 @@ Under **Settings → Plugins → Grok Bot Panel**, **Send permission** controls 
 
 Saying “ask Grok”, “tell Grok”, or “use Grok” routes through this plugin. If the thread has no Bot attached, the agent calls `grok_attach_bot` first — the named Bot, or the only one — then continues the request. With several Bots and no name given, it reports the names instead of guessing. Sends still follow **Send permission**.
 
-The mark in `assets/` is the Grok Bot app icon, used to identify the app this panel talks to. Vendored CLI code keeps its MIT license in `third-party/grok-bot-cli/LICENSE`; screenshots in `screenshots/` use fixtures only. The plugin is not affiliated with or endorsed by xAI.
+The mark in `assets/` is the Grok logo, used to identify the app this panel talks to. Vendored CLI code keeps its MIT license in `third-party/grok-bot-cli/LICENSE`; screenshots in `screenshots/` use fixtures only. The plugin is not affiliated with or endorsed by xAI.
 
 ## Replies and message threads
 
