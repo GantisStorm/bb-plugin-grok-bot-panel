@@ -431,7 +431,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note"><Spinner label="Loading preview…"/></p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
-            {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
+            {!pdfBytes&&<>            {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
               ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>
               :fileBody?.text!==undefined
                 ? (()=>{const ext=(viewer.file?.name.split('.').pop()??'').toLowerCase();const table=ext==='csv'||ext==='tsv'?parseDelimited(fileBody.text,ext==='tsv'?'\t':','):null;
@@ -440,7 +440,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
                       : <pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>;})()
                 : !fileBody?.loading && !fileBody?.error && !/\.pdf$/i.test(viewer.file.name) && viewer.file.href
                   ? <p className="gb-viewer-note">No preview for this file type. <a href={viewer.file.href} target="_blank" rel="noopener noreferrer">Open</a></p>
-                  : null}
+                  : null}</>}
             {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
           </div>
           :<p>{viewer.text}</p>}
