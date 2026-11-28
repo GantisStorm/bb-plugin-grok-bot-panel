@@ -98,12 +98,15 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   if (m.widget) return <section className="gb-widget" aria-label="Grok Bot question">
     <p className="gb-widget-prompt">{m.widget.prompt}</p>
-    {answer===undefined
-      ? <div className="gb-widget-options">
-          {m.widget.options.map(option => <button key={option.value} type="button" onClick={()=>onWidget?.(m.id,option.value)} disabled={!onWidget}>{option.label}</button>)}
-        </div>
-      : <p className="gb-widget-answer">You chose “{m.widget.options.find(option=>option.value===answer)?.label ?? answer}”.</p>}
-    {answer===undefined&&m.widget.allowCustom?<small className="gb-widget-note">Or type your own answer in the composer.</small>:null}
+    <div className="gb-widget-options">
+      {m.widget.options.map(option => {
+        const chosen = answer !== undefined && option.value === answer;
+        return <button key={option.value} type="button" className={chosen ? 'gb-widget-chosen' : undefined} aria-pressed={answer === undefined ? undefined : chosen} onClick={()=>onWidget?.(m.id,option.value)} disabled={!onWidget || answer !== undefined}>{option.label}</button>;
+      })}
+    </div>
+    {answer!==undefined
+      ? <small className="gb-widget-note">Answered.</small>
+      : m.widget.allowCustom?<small className="gb-widget-note">Or type your own answer in the composer.</small>:null}
   </section>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
