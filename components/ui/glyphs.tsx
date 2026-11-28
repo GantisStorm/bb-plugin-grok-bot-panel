@@ -8,7 +8,7 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
   'aria-hidden': true, ...props,
 });
 
-export const SendGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M4 12l15-7-6 15-2.2-6.2L4 12Z"/></svg>;
+export const SendGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base({ ...p, width: 16, height: 16 })}><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>;
 export const SearchGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>;
 export const RefreshGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>;
 export const PlusGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M12 5v14M5 12h14"/></svg>;
