@@ -198,7 +198,8 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     try{
       if(current.text){
         composer.insert(current.text,{at:'end',block:true});
-        notify('Inserted into the BB draft. Not sent.');
+        await composer.submit();
+        notify('Sent to the BB thread.');
         setViewer(null);
         return;
       }
@@ -212,7 +213,8 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         ...latest,
         attachments:[...latest.attachments,{type:att.type,path:att.path,name:att.name,sizeBytes:att.sizeBytes,...(att.mimeType?{mimeType:att.mimeType}:{})}],
       }));
-      notify('Added to the BB draft. Not sent.');
+      await composer.submit();
+      notify('Sent the file to the BB thread.');
       setViewer(null);
     }catch(e){notify(errorText(e));}
   }
