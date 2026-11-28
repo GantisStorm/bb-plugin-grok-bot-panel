@@ -199,3 +199,6 @@
 .gb-doc a { color:#9ec1f0; text-decoration:none; } .gb-doc a:hover { text-decoration:underline; }
 .gb-doc blockquote { margin:0.6em 0; padding-left:10px; border-left:3px solid #3a3a3a; color:#bdbdbd; }
 .gb-doc hr { border:0; border-top:1px solid #333; margin:0.9em 0; }
+.gb-doc table.gb-xlsx { border-collapse:collapse; margin:0.5em 0 1em; font-size:13px; min-width:min(100%,640px); }
+.gb-doc table.gb-xlsx td { border:1px solid #333; padding:5px 9px; vertical-align:top; white-space:pre-wrap; }
+.gb-doc table.gb-xlsx tr:first-child td { background:#1c1c1c; font-weight:600; }

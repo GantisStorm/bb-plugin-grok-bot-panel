@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { experimental_defineHostEntry } from '@get-bb/plugin-sdk';
 import { hostContract, type Bot } from './contract';
 import { connect, scopeOf, bots, entries, send, usage, respondApproval, uploadAttachment, attachmentReads, type Session } from './local/client';
-import { docxHtml, docxText } from './local/office';
+import { docxHtml, docxText, pptxHtml, xlsxHtml } from './local/office';
 import { markdownHtml } from './local/markdown';
 import { messages } from './messages';
 import { grokBotActiveAccountKey, grokBotGatewayDescriptorPath } from './local/donor/app-session.js';
@@ -177,6 +177,14 @@ export default experimental_defineHostEntry({
       const res = await fetch(parsed.href, { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), headers: { Range: `bytes=0-${limit}` } });
       if (!res.ok) throw new Error(`Could not read that file (${res.status}).`);
       const bytes = new Uint8Array(await res.arrayBuffer());
+      if (/\.(xlsx|xlsm)$/i.test(name ?? url)) {
+        try { return { text: '', truncated: false, format: 'xlsx' as const, html: xlsxHtml(bytes).slice(0, 600000) }; }
+        catch (error) { throw new Error(error instanceof Error ? error.message : 'That XLSX could not be read.'); }
+      }
+      if (/\.pptx$/i.test(name ?? url)) {
+        try { return { text: '', truncated: false, format: 'pptx' as const, html: pptxHtml(bytes).slice(0, 600000) }; }
+        catch (error) { throw new Error(error instanceof Error ? error.message : 'That PPTX could not be read.'); }
+      }
       if (/\.docx$/i.test(name ?? url)) {
         try { return { text: docxText(bytes).slice(0, 400000), truncated: false, format: 'docx' as const, html: docxHtml(bytes).slice(0, 600000) }; }
         catch (error) { throw new Error(error instanceof Error ? error.message : 'That DOCX could not be read.'); }

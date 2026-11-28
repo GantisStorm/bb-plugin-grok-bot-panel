@@ -11,7 +11,7 @@ export const tab = { id: 'conversation', context: { kind: 'thread' }, availabili
   validate(v: unknown): v is string { return typeof v === 'string' && !!v.trim(); },
 } } as const;
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Request failed. Refresh and try again.';
-const TEXT_PREVIEW = new Set(['txt','md','csv','tsv','json','jsonl','log','yml','yaml','xml','html','css','js','ts','tsx','jsx','py','sh','sql','toml','ini','env','docx']);
+const TEXT_PREVIEW = new Set(['txt','md','csv','tsv','json','jsonl','log','yml','yaml','xml','html','css','js','ts','tsx','jsx','py','sh','sql','toml','ini','env','docx','xlsx','pptx']);
 const drafts = new Map<string, string>(); // Window-only; never copy message bodies into BB metadata.
 
 const activityLabel = {thinking:'Thinking…', working:'Working…', typing:'Typing…', 'needs-input':'Needs your attention in Grok Bot'};
@@ -177,7 +177,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
   const viewerBox=useRef<HTMLDivElement>(null);
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
-  const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string;format?:'text'|'markdown'|'docx';html?:string}|null>(null);
+  const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string;format?:'text'|'markdown'|'docx'|'xlsx'|'pptx';html?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
   const cancelled=useRef(new Set<string>());
@@ -365,7 +365,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
-            {fileBody?.html&&(fileBody.format==='markdown'||fileBody.format==='docx')
+            {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
               ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>
               :fileBody?.text!==undefined&&<pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>}
             {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
