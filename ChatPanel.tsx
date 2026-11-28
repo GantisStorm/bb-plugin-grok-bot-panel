@@ -216,8 +216,10 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     if(!current)return;
     try{
       if(current.text){
-        composer.insert(current.text,{at:'end',block:true});
-        notify('Added to the BB draft. Not sent.');
+        // Text replaces the draft; attachments already staged are preserved.
+        const replacement=current.text;
+        composer.replace(latest=>({...latest,text:replacement,mentions:[]}));
+        notify('Replaced the BB draft. Not sent.');
         setViewer(null);
         return;
       }
