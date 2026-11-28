@@ -378,7 +378,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <button type="button" className="gb-attach-btn" title="Attach images or files" aria-label="Attach images or files" disabled={sending||changing} onClick={()=>fileInput.current?.click()}><Icon name="Plus"/></button>
         <input ref={fileInput} type="file" multiple hidden onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/>
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
-        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="Send"/></button>
+        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="Sent" fallback="ArrowUp"/></button>
       </div>
     </form>
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>

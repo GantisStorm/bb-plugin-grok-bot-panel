@@ -121,6 +121,6 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire
         {[...counts.entries()].map(([emoji,{n,by}])=><span key={emoji} className="gb-reaction" title={[...by].join(', ')||undefined}>{emoji}{n>1?<small>{n}</small>:null}</span>)}
       </div>;
     })()}
-    {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="ClipboardPaste"/></button>}
+    {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="Copy"/></button>}
   </div>;
 }
