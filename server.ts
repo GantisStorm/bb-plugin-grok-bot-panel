@@ -281,6 +281,8 @@ export default function plugin(bb: BbPluginApi) {
       if (!/^agent-stores\.s3\.[a-z0-9-]+\.amazonaws\.com$/.test(parsed.hostname)) throw Error('That link is not readable.');
       const res = await fetch(parsed.href, { redirect: 'error', signal: ctx.experimental_signal });
       if (!res.ok) throw Error(`Could not read that file (${res.status}).`);
+      const declared = Number(res.headers.get('content-length') ?? '0');
+      if (declared > 25 * 1024 * 1024) throw Error('That file is too large to preview.');
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length === 0 || bytes.length > 50 * 1024 * 1024) throw Error('That file is too large to attach.');
       const thread = await bb.sdk.threads.get({ threadId });
@@ -307,6 +309,8 @@ export default function plugin(bb: BbPluginApi) {
       // Signed store URLs answer HEAD with 403 but GET fine, so fetch the bytes here.
       const res = await fetch(parsed.href, { redirect: 'error', signal: ctx.experimental_signal });
       if (!res.ok) throw Error(`Could not read that file (${res.status}).`);
+      const declared = Number(res.headers.get('content-length') ?? '0');
+      if (declared > 25 * 1024 * 1024) throw Error('That file is too large to preview.');
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) throw Error('That file is too large to preview.');
       return { base64: Buffer.from(bytes).toString('base64'), contentType: res.headers.get('content-type') ?? 'application/octet-stream' };

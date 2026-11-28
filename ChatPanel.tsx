@@ -6,6 +6,8 @@ import type { Activity, Bot, Message, rpcContract, Usage } from './contract';
 import { MessageRow } from './MessageRow';
 import { Icon } from './components/ui/icon';
 import { PdfView } from './local/pdf-view';
+import { deriveAnswers } from './local/answers';
+import { parseDelimited } from './local/csv';
 import { PlusGlyph, RefreshGlyph, SearchGlyph, SendGlyph } from './components/ui/glyphs';
 import './conversation.css';
 
@@ -182,27 +184,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const answersKey=`gb-answers:${threadId}:${bot.id}`;
   const [answers,setAnswers]=useState<Record<string,string>>(()=>{try{return JSON.parse(localStorage.getItem(answersKey)??'{}') as Record<string,string>;}catch{return {};}});
   const [pdfBytes,setPdfBytes]=useState<Uint8Array|null>(null);
-  // A choice answered in Grok's own client never reaches BB, so recover it from
-  // the confirmation Grok writes after the card: the last later message that
-  // names exactly one option is that answer.
-  useEffect(()=>{
-    let live=true;
-    void rpc.call('answers',{threadId,botId:bot.id}).then(saved=>{if(live)setAnswers(prev=>({...saved,...prev}));}).catch(()=>{});
-    return ()=>{live=false;};
-  },[rpc,threadId,bot.id]);
-  const derivedAnswers=useMemo(()=>{
-    const found:Record<string,string>={};
-    for(const [index,row] of (rows??[]).entries()){
-      if(!row.widget||answers[row.id])continue;
-      for(let i=index+1;i<(rows??[]).length;i++){
-        const text=rows![i].text;
-        if(!text)continue;
-        const hits=row.widget.options.filter(option=>new RegExp(`(^|[^A-Za-z0-9])${option.label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}([^A-Za-z0-9]|$)`).test(text));
-        if(hits.length===1)found[row.id]=hits[0].value;
-      }
-    }
-    return found;
-  },[rows,answers]);
+  const derivedAnswers=useMemo(()=>deriveAnswers(rows,answers),[rows,answers]);
   // Keep a recovered answer once the confirmation scrolls out of the window.
   useEffect(()=>{
     const entries=Object.entries(derivedAnswers);
@@ -447,7 +429,14 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
             {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
               ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>
-              :fileBody?.text!==undefined&&<pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>}
+              :fileBody?.text!==undefined
+                ? (()=>{const ext=(viewer.file?.name.split('.').pop()??'').toLowerCase();const table=ext==='csv'||ext==='tsv'?parseDelimited(fileBody.text,ext==='tsv'?'\t':','):null;
+                    return table
+                      ? <div className="gb-csv-wrap"><table className="gb-csv"><thead><tr>{table[0]?.map((cell,i)=><th key={i}>{cell}</th>)}</tr></thead><tbody>{table.slice(1).map((cells,index)=><tr key={index}>{cells.map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table></div>
+                      : <pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>;})()
+                : !fileBody?.loading && !fileBody?.error && !/\.pdf$/i.test(viewer.file.name) && viewer.file.href
+                  ? <p className="gb-viewer-note">No preview for this file type. <a href={viewer.file.href} target="_blank" rel="noopener noreferrer">Open</a></p>
+                  : null}
             {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
           </div>
           :<p>{viewer.text}</p>}

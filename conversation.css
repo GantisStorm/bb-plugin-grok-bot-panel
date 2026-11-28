@@ -236,3 +236,9 @@
 
 .gb-pdf { display:flex; flex-direction:column; gap:10px; max-height:70vh; overflow:auto; }
 .gb-pdf-page { display:block; width:100%; height:auto; border-radius:8px; background:#fff; }
+
+.gb-csv-wrap { max-height:60vh; overflow:auto; border:1px solid #333; border-radius:8px; }
+.gb-csv { border-collapse:collapse; width:100%; font-size:12px; }
+.gb-csv th, .gb-csv td { padding:6px 10px; border-bottom:1px solid #2a2a2a; text-align:left; white-space:nowrap; }
+.gb-csv th { position:sticky; top:0; background:#222; color:#eee; font-weight:600; }
+.gb-csv td { color:#d8d8d8; }
