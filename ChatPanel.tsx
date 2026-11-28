@@ -186,6 +186,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [answers,setAnswers]=useState<Record<string,string>>(()=>{try{return JSON.parse(localStorage.getItem(answersKey)??'{}') as Record<string,string>;}catch{return {};}});
   const [pdfBytes,setPdfBytes]=useState<Uint8Array|null>(null);
   const [pdfLoading,setPdfLoading]=useState(false);
+  const [pdfFailed,setPdfFailed]=useState(false);
   const derivedAnswers=useMemo(()=>deriveAnswers(rows,answers),[rows,answers]);
   // Keep a recovered answer once the confirmation scrolls out of the window.
   useEffect(()=>{
@@ -296,7 +297,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
-    setPdfBytes(null);setPdfLoading(false);
+    setPdfBytes(null);setPdfLoading(false);setPdfFailed(false);
     const file=viewer?.file;
     if(!file?.href)return;
     const pdf=/\.pdf$/i.test(file.name);
@@ -308,7 +309,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     if(office)setPdfLoading(true);
     const request = office ? rpc.call('officePdf',{threadId,url:file.href}) : rpc.call('fileBytes',{threadId,url:file.href});
     request.then(result=>{if(!live)return;setPdfLoading(false);setPdfBytes(decode(result.base64));})
-      .catch(()=>{if(live)setPdfLoading(false);});
+      .catch(()=>{if(live){setPdfLoading(false);setPdfFailed(true);}});
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
@@ -431,7 +432,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note"><Spinner label="Loading preview…"/></p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
-            {!pdfBytes&&<>            {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
+            {!pdfBytes&&!pdfLoading&&<>            {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
               ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>
               :fileBody?.text!==undefined
                 ? (()=>{const ext=(viewer.file?.name.split('.').pop()??'').toLowerCase();const table=ext==='csv'||ext==='tsv'?parseDelimited(fileBody.text,ext==='tsv'?'\t':','):null;
