@@ -65,6 +65,17 @@ export function messages(value: unknown): Message[] {
       continue;
     }
 
+    if (cardType === 'widget') {
+      const payload = nested?.widget as Record<string, unknown> | undefined;
+      const prompt = str(payload?.prompt, 2000);
+      const options = Array.isArray(payload?.options)
+        ? payload.options.map(o => o as Record<string, unknown>).map(o => ({ label: str(o?.label, 200) ?? '', value: str(o?.value, 500) ?? '' })).filter(o => o.label && o.value).slice(0, 8)
+        : [];
+      if (prompt && options.length) {
+        out.push({ id: e.id, role: 'other', author: e.fromAgent?.name || botName, text: '', widget: { prompt, options, allowCustom: payload?.allowCustom === true } });
+      }
+      continue;
+    }
     const body = entryText(e);
     // The BB reply instruction is appended on send; keep the visible bubble to the user's own words.
     const cut = role === 'user' ? body.indexOf('\n\nReturn your reply once') : -1;

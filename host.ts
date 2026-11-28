@@ -5,7 +5,7 @@ import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { experimental_defineHostEntry } from '@get-bb/plugin-sdk';
 import { hostContract, type Bot } from './contract';
-import { connect, scopeOf, bots, entries, send, usage, respondApproval, uploadAttachment, attachmentReads, type Session } from './local/client';
+import { connect, scopeOf, bots, entries, send, usage, respondApproval, respondWidget, uploadAttachment, attachmentReads, type Session } from './local/client';
 import { docxHtml, docxText, pptxHtml, xlsxHtml } from './local/office';
 import { markdownHtml } from './local/markdown';
 import { messages } from './messages';
@@ -128,6 +128,10 @@ export default experimental_defineHostEntry({
     async usage(_, { signal }) {
       const { session } = await current(signal);
       return usage(session);
+    },
+    async respondWidget({ botId, entryId, value }, { signal }) {
+      const { session } = await current(signal);
+      return respondWidget(session, botId, entryId, value, signal);
     },
     async respondApproval({ botId, entryId, requestId, kind, decision, expectedScope }, { signal }) {
       const { session, scope } = await current(signal);

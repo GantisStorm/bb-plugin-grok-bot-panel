@@ -194,6 +194,11 @@ export default function plugin(bb: BbPluginApi) {
     async transcript({ threadId, botId, limit, root }, ctx) {
       return readLinked(threadId,botId,limit??60,root,ctx.experimental_signal);
     },
+    async respondWidget({ threadId, botId, entryId, value }, ctx) {
+      const {hostId}=await bound(threadId,botId,ctx.experimental_signal);
+      await host.call('respondWidget',{botId,entryId,value},{hostId,signal:ctx.experimental_signal});
+      return {accepted:true as const};
+    },
     async respondApproval({ threadId, botId, entryId, requestId, kind, decision }, ctx) {
       const {hostId,scope}=await bound(threadId,botId,ctx.experimental_signal);
       await host.call('respondApproval',{botId,entryId,requestId,kind,decision,expectedScope:scope},{hostId,signal:ctx.experimental_signal});

@@ -625,6 +625,14 @@ export async function send(session: Session, botId: string, prompt: string, sign
   return {delivery:data?.accepted===true?'accepted':'unknown'};
 }
 
+export async function respondWidget(session: Session, botId: string, entryId: string, value: string, signal?: AbortSignal): Promise<{ accepted: true }> {
+  const target = await resolveRef(session, botId, signal);
+  if (target.id !== botId) throw new GatewayError('The attached Bot is no longer in this connection\'s roster. Reattach before continuing.');
+  const data = await gatewayCall(session, 'respondToWidget', { entryId, agentId: target.id, value }, { signal });
+  if (data?.accepted !== true) throw new GatewayError('Grok Bot did not accept that answer.');
+  return { accepted: true };
+}
+
 export type ApprovalAnswer = { entryId: string; requestId: string; kind: 'auto-review-approval' | 'local-tool-permission'; decision: 'accept' | 'decline' };
 
 export async function respondApproval(session: Session, botId: string, input: ApprovalAnswer, signal?: AbortSignal): Promise<{ delivered: true }> {
