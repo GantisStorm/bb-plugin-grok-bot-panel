@@ -85,4 +85,5 @@ export const rpcContract = defineRpcContract({
   uploadAbort: { input: thread.extend({ uploadId:z.string().min(1).max(64) }), output: z.object({aborted:z.literal(true)}) },
   attachFile: { input: thread.extend({ url:z.string().url().max(4096), name:z.string().min(1).max(200), mimeType:z.string().max(200).optional() }), output: z.object({ path:z.string().min(1).max(4096), name:z.string().min(1).max(200), sizeBytes:z.number().int().nonnegative(), mimeType:z.string().max(200).optional(), type:z.enum(['localFile','localImage']) }) },
   readText: { input: thread.extend({ url:z.string().url().max(4096), name:z.string().max(200).optional() }), output: z.object({text:z.string(),truncated:z.boolean(),format:z.enum(['text','markdown','docx','xlsx','pptx']).optional(),html:z.string().optional()}) },
+  fileBytes: { input: thread.extend({ url:z.string().url().max(4096) }), output: z.object({base64:z.string().max(34*1024*1024),contentType:z.string().max(200)}).strict() },
 });

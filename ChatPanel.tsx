@@ -178,6 +178,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
   const viewerBox=useRef<HTMLDivElement>(null);
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
+  const answersKey=`gb-answers:${threadId}:${bot.id}`;
+  const [answers,setAnswers]=useState<Record<string,string>>(()=>{try{return JSON.parse(localStorage.getItem(answersKey)??'{}') as Record<string,string>;}catch{return {};}});
+  const [pdfSrc,setPdfSrc]=useState<string|null>(null);
   const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string;format?:'text'|'markdown'|'docx'|'xlsx'|'pptx';html?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -273,6 +276,17 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
+    setPdfSrc(null);
+    const file=viewer?.file;
+    if(!file?.href || !/\.pdf$/i.test(file.name))return;
+    let live=true, made:string|undefined;
+    const decode=(b64:string)=>{const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes;};
+    rpc.call('fileBytes',{threadId,url:file.href})
+      .then(result=>{if(!live)return;made=URL.createObjectURL(new Blob([decode(result.base64)],{type:'application/pdf'}));setPdfSrc(made);})
+      .catch(e=>{if(live)setFileBody({error:errorText(e)});});
+    return ()=>{live=false;if(made)URL.revokeObjectURL(made);};
+  },[viewer?.file?.href]);
+  useEffect(()=>{
     if(!viewer)return;
     const previous=document.activeElement as HTMLElement|null;
     const focusables=()=>Array.from(viewerBox.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? []);
@@ -363,7 +377,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} onWidget={(entryId,value)=>{void rpc.call('respondWidget',{threadId,botId:bot.id,entryId,value}).then(()=>{notify('Answer sent.');refresh(n=>n+1);}).catch(e=>notify(errorText(e)));}} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} onWidget={(entryId,value)=>{void rpc.call('respondWidget',{threadId,botId:bot.id,entryId,value}).then(()=>{setAnswers(prev=>{const next={...prev,[entryId]:value};try{localStorage.setItem(answersKey,JSON.stringify(next));}catch{}return next;});notify('Answer sent.');refresh(n=>n+1);}).catch(e=>notify(errorText(e)));}} answer={answers[m.id]} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>
@@ -388,7 +402,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
             {/\.pdf$/i.test(viewer.file.name)&&viewer.file.href
-              ? <iframe className="gb-viewer-pdf" src={viewer.file.href} title={viewer.file.name}/>
+              ? pdfSrc
+                ? <iframe className="gb-viewer-pdf" src={pdfSrc} title={viewer.file.name}/>
+                : <p className="gb-viewer-note">Preparing the PDF preview…</p>
               : null}
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}

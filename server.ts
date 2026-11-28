@@ -275,6 +275,16 @@ export default function plugin(bb: BbPluginApi) {
       const { hostId } = await configured();
       return host.call('readUrl', { url, ...(name ? { name } : {}) }, { hostId, signal: ctx.experimental_signal });
     },
+    async fileBytes({ url }, ctx) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('That file cannot be previewed.');
+      // Signed store URLs answer HEAD with 403 but GET fine, so fetch the bytes here.
+      const res = await fetch(parsed.href, { redirect: 'error', signal: ctx.experimental_signal });
+      if (!res.ok) throw Error(`Could not read that file (${res.status}).`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) throw Error('That file is too large to preview.');
+      return { base64: Buffer.from(bytes).toString('base64'), contentType: res.headers.get('content-type') ?? 'application/octet-stream' };
+    },
     async uploadAbort({ uploadId }, ctx) {
       const { hostId } = await configured();
       return host.call('uploadAbort', { uploadId }, { hostId, signal: ctx.experimental_signal });

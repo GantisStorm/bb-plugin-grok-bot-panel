@@ -94,14 +94,16 @@ function Media({a,openFile,openImage,onExpire}:{a:NonNullable<Message['attachmen
     </span>
   </button>;
 }
-export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire,onWidget}:{m:Message;insert?:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openText?:(text:string)=>void;openImage?:(src:string,alt:string|undefined,name:string)=>void;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void;onExpire?:()=>void;onWidget?:(entryId:string,value:string)=>void}) {
+export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire,onWidget,answer}:{m:Message;insert?:(text:string)=>void;decide?:(m:Message,d:'accept'|'decline')=>void;openText?:(text:string)=>void;openImage?:(src:string,alt:string|undefined,name:string)=>void;openFile?:(name:string,alt:string|undefined,href:string|undefined)=>void;onExpire?:()=>void;onWidget?:(entryId:string,value:string)=>void;answer?:string}) {
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   if (m.widget) return <section className="gb-widget" aria-label="Grok Bot question">
     <p className="gb-widget-prompt">{m.widget.prompt}</p>
-    <div className="gb-widget-options">
-      {m.widget.options.map(option => <button key={option.value} type="button" onClick={()=>onWidget?.(m.id,option.value)} disabled={!onWidget}>{option.label}</button>)}
-    </div>
-    {m.widget.allowCustom?<small className="gb-widget-note">Or type your own answer in the composer.</small>:null}
+    {answer===undefined
+      ? <div className="gb-widget-options">
+          {m.widget.options.map(option => <button key={option.value} type="button" onClick={()=>onWidget?.(m.id,option.value)} disabled={!onWidget}>{option.label}</button>)}
+        </div>
+      : <p className="gb-widget-answer">You chose “{m.widget.options.find(option=>option.value===answer)?.label ?? answer}”.</p>}
+    {answer===undefined&&m.widget.allowCustom?<small className="gb-widget-note">Or type your own answer in the composer.</small>:null}
   </section>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
