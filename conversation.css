@@ -232,3 +232,6 @@
 .gb-widget-options button:disabled { opacity:.4; cursor:default; }
 .gb-widget-note { color:#9a9a9a; font-size:11px; }
 .gb-widget-answer { margin:0; color:#ececec; font-size:12.5px; }
+
+.gb-pdf { display:flex; flex-direction:column; gap:10px; max-height:70vh; overflow:auto; }
+.gb-pdf-page { display:block; width:100%; height:auto; border-radius:8px; background:#fff; }

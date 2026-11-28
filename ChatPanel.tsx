@@ -5,6 +5,7 @@ import { Button } from './components/ui/button';
 import type { Activity, Bot, Message, rpcContract, Usage } from './contract';
 import { MessageRow } from './MessageRow';
 import { Icon } from './components/ui/icon';
+import { PdfView } from './local/pdf-view';
 import { PlusGlyph, RefreshGlyph, SearchGlyph, SendGlyph } from './components/ui/glyphs';
 import './conversation.css';
 
@@ -180,7 +181,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
   const answersKey=`gb-answers:${threadId}:${bot.id}`;
   const [answers,setAnswers]=useState<Record<string,string>>(()=>{try{return JSON.parse(localStorage.getItem(answersKey)??'{}') as Record<string,string>;}catch{return {};}});
-  const [pdfSrc,setPdfSrc]=useState<string|null>(null);
+  const [pdfBytes,setPdfBytes]=useState<Uint8Array|null>(null);
   const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string;format?:'text'|'markdown'|'docx'|'xlsx'|'pptx';html?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -276,15 +277,15 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
-    setPdfSrc(null);
+    setPdfBytes(null);
     const file=viewer?.file;
     if(!file?.href || !/\.pdf$/i.test(file.name))return;
-    let live=true, made:string|undefined;
+    let live=true;
     const decode=(b64:string)=>{const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes;};
     rpc.call('fileBytes',{threadId,url:file.href})
-      .then(result=>{if(!live)return;made=URL.createObjectURL(new Blob([decode(result.base64)],{type:'application/pdf'}));setPdfSrc(made);})
+      .then(result=>{if(live)setPdfBytes(decode(result.base64));})
       .catch(e=>{if(live)setFileBody({error:errorText(e)});});
-    return ()=>{live=false;if(made)URL.revokeObjectURL(made);};
+    return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
     if(!viewer)return;
@@ -402,8 +403,8 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
             {/\.pdf$/i.test(viewer.file.name)&&viewer.file.href
-              ? pdfSrc
-                ? <iframe className="gb-viewer-pdf" src={pdfSrc} title={viewer.file.name}/>
+              ? pdfBytes
+                ? <PdfView bytes={pdfBytes} name={viewer.file.name}/>
                 : <p className="gb-viewer-note">Preparing the PDF preview…</p>
               : null}
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
