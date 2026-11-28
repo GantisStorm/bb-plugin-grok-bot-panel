@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-grok-bot-panel",
-  "version": "0.7.41",
+  "version": "0.7.42",
   "type": "module",
   "files": [
     "dist/*.js",
@@ -84,13 +84,16 @@
   "bbMarketplace": {
     "category": "thread-content",
     "secondaryCategories": [
-      "utilities"
+      "agents-and-providers",
+      "file-viewers-and-editors"
     ],
     "screenshots": [
       "./screenshots/chat.png",
-      "./screenshots/picker.png",
-      "./screenshots/approval.png",
-      "./screenshots/usage.png"
+      "./screenshots/demo-messages.png",
+      "./screenshots/demo-widgets.png",
+      "./screenshots/demo-pdf.png",
+      "./screenshots/demo-widget-answered.png",
+      "./screenshots/attachments.png"
     ]
   }
 }
