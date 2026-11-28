@@ -74,7 +74,11 @@
 .gb-xcard .gb-photo { margin-top:8px; }
 .gb-xcard footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; margin-top:11px; }
 .gb-xcard footer span { display:inline-flex;align-items:center;gap:4px; }
-.gb-xcard footer svg,.gb-row:hover .gb-attach { display:flex;gap:9px;align-items:flex-start;margin:0;padding:8px 10px;border:1px solid #3a3a3a;border-radius:12px;background:#1b1b1b;max-width:min(100%,440px);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .12s ease,border-color .12s ease; }
+.gb-xcard footer svg,.gb-insert svg {width:13px;height:13px;}
+.gb-insert { position:absolute; top:2px;right:0; color:#aaa; padding:4px; opacity:0; cursor:pointer; }
+.gb-row:hover .gb-insert,.gb-row:focus-within .gb-insert { opacity:1; }
+@media(hover:none){.gb-insert{opacity:1;}}
+.gb-attach { display:flex;gap:9px;align-items:flex-start;margin:0;padding:8px 10px;border:1px solid #3a3a3a;border-radius:12px;background:#1b1b1b;max-width:min(100%,440px);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .12s ease,border-color .12s ease; }
 .gb-attach:hover:not(:disabled) { background:#232323;border-color:#4a4a4a; }
 .gb-attach:disabled { cursor:default; }
 .gb-attach-kind { display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:#2a2a2a;color:#dcdcdc;font-size:12px; }
@@ -159,6 +163,7 @@
   .gb-approval-actions button { min-height: 36px; padding: 7px 12px; }
   .gb-open-thread, .gb-insert { opacity: 1; width: 32px; height: 32px; }
   .gb-open-thread svg, .gb-insert svg { width: 16px; height: 16px; }
+}
 
 .gb-bubble-open { cursor:zoom-in; }
 .gb-viewer { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; padding:24px; background:rgba(6,6,7,.72); backdrop-filter:blur(6px); }
@@ -226,8 +231,3 @@
 .gb-widget-options button:hover:not(:disabled) { background:#313131; color:#fff; }
 .gb-widget-options button:disabled { opacity:.4; cursor:default; }
 .gb-widget-note { color:#9a9a9a; font-size:11px; }
-
-.gb-xcard footer svg,.gb-insert svg {width:13px;height:13px;}
-.gb-insert { position:absolute; top:2px;right:0; color:#aaa; padding:4px; opacity:0; cursor:pointer; }
-.gb-row:hover .gb-insert,.gb-row:focus-within .gb-insert { opacity:1; }
-@media(hover:none){.gb-insert{opacity:1;}}
