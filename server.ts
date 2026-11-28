@@ -33,6 +33,7 @@ export default function plugin(bb: BbPluginApi) {
   });
   const host = bb.hosts.experimental_client({ contract: hostContract });
   const key = (threadId: string) => `thread:${threadId}`;
+  const answersKey = (threadId: string, botId: string) => `answers:${threadId}:${botId}`;
   const link = (threadId: string) => bb.storage.kv.get<Link>(key(threadId));
   async function configured() {
     const s = await settings.get(), hostId=s.hostId.trim();
@@ -193,6 +194,14 @@ export default function plugin(bb: BbPluginApi) {
     },
     async transcript({ threadId, botId, limit, root }, ctx) {
       return readLinked(threadId,botId,limit??60,root,ctx.experimental_signal);
+    },
+    async answers({ threadId, botId }) {
+      return (await bb.storage.kv.get<Record<string, string>>(answersKey(threadId, botId))) ?? {};
+    },
+    async setAnswer({ threadId, botId, entryId, value }) {
+      const saved = (await bb.storage.kv.get<Record<string, string>>(answersKey(threadId, botId))) ?? {};
+      await bb.storage.kv.set(answersKey(threadId, botId), { ...saved, [entryId]: value });
+      return { saved: true as const };
     },
     async respondWidget({ threadId, botId, entryId, value }, ctx) {
       const {hostId}=await bound(threadId,botId,ctx.experimental_signal);

@@ -185,6 +185,11 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   // A choice answered in Grok's own client never reaches BB, so recover it from
   // the confirmation Grok writes after the card: the last later message that
   // names exactly one option is that answer.
+  useEffect(()=>{
+    let live=true;
+    void rpc.call('answers',{threadId,botId:bot.id}).then(saved=>{if(live)setAnswers(prev=>({...saved,...prev}));}).catch(()=>{});
+    return ()=>{live=false;};
+  },[rpc,threadId,bot.id]);
   const derivedAnswers=useMemo(()=>{
     const found:Record<string,string>={};
     for(const [index,row] of (rows??[]).entries()){
@@ -206,6 +211,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
       const next={...prev};
       for(const [id,value] of entries) if(!next[id]) next[id]=value;
       try{localStorage.setItem(answersKey,JSON.stringify(next));}catch{}
+      for(const [id,value] of entries) void rpc.call('setAnswer',{threadId,botId:bot.id,entryId:id,value}).catch(()=>{});
       return next;
     });
   },[derivedAnswers,answersKey]);
@@ -407,7 +413,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     </div>}
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
-      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} onWidget={(entryId,value)=>{setAnswers(prev=>{const next={...prev,[entryId]:value};try{localStorage.setItem(answersKey,JSON.stringify(next));}catch{}return next;});void rpc.call('respondWidget',{threadId,botId:bot.id,entryId,value}).then(()=>{notify('Answer sent.');refresh(n=>n+1);}).catch(e=>notify(`Marked here, but BB could not deliver it: ${errorText(e)}`));}} answer={answers[m.id] ?? derivedAnswers[m.id]} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
+      {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} onWidget={(entryId,value)=>{void rpc.call('setAnswer',{threadId,botId:bot.id,entryId,value}).catch(()=>{});setAnswers(prev=>{const next={...prev,[entryId]:value};try{localStorage.setItem(answersKey,JSON.stringify(next));}catch{}return next;});void rpc.call('respondWidget',{threadId,botId:bot.id,entryId,value}).then(()=>{notify('Answer sent.');refresh(n=>n+1);}).catch(e=>notify(`Marked here, but BB could not deliver it: ${errorText(e)}`));}} answer={answers[m.id] ?? derivedAnswers[m.id]} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
       {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>

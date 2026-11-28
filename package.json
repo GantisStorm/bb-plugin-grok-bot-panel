@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-grok-bot-panel",
-  "version": "0.7.36",
+  "version": "0.7.37",
   "type": "module",
   "files": [
     "dist/*.js",
