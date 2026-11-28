@@ -34,6 +34,12 @@ export default function plugin(bb: BbPluginApi) {
   const host = bb.hosts.experimental_client({ contract: hostContract });
   const key = (threadId: string) => `thread:${threadId}`;
   const answersKey = (threadId: string, botId: string) => `answers:${threadId}:${botId}`;
+  type Copy = { name: string; direction: 'grok-to-bb' | 'bb-to-grok'; projectPath?: string; sourceUrl?: string; atMs: number };
+  const copiesKey = (threadId: string, botId: string) => `copies:${threadId}:${botId}`;
+  async function recordCopy(threadId: string, botId: string, entry: Copy) {
+    const list = (await bb.storage.kv.get<Copy[]>(copiesKey(threadId, botId))) ?? [];
+    await bb.storage.kv.set(copiesKey(threadId, botId), [...list.slice(-199), entry]);
+  }
   const link = (threadId: string) => bb.storage.kv.get<Link>(key(threadId));
   async function configured() {
     const s = await settings.get(), hostId=s.hostId.trim();
@@ -195,6 +201,9 @@ export default function plugin(bb: BbPluginApi) {
     async transcript({ threadId, botId, limit, root }, ctx) {
       return readLinked(threadId,botId,limit??60,root,ctx.experimental_signal);
     },
+    async copies({ threadId, botId }) {
+      return (await bb.storage.kv.get<Copy[]>(copiesKey(threadId, botId))) ?? [];
+    },
     async answers({ threadId, botId }) {
       return (await bb.storage.kv.get<Record<string, string>>(answersKey(threadId, botId))) ?? {};
     },
@@ -235,6 +244,7 @@ export default function plugin(bb: BbPluginApi) {
             await host.call('uploadChunk', { uploadId, base64: Buffer.from(slice).toString('base64') }, { hostId, signal: ctx.experimental_signal });
           }
           const done = await host.call('uploadFinish', { uploadId }, { hostId, signal: ctx.experimental_signal });
+          await recordCopy(threadId, botId, { name: done.name, direction: 'bb-to-grok', projectPath: item.path, atMs: Date.now() });
           fromComposer.push({ path: done.alias, name: done.name });
         }
       }
@@ -274,6 +284,7 @@ export default function plugin(bb: BbPluginApi) {
         filename: name,
         ...(mimeType ?? res.headers.get('content-type') ? { mimeType: mimeType ?? res.headers.get('content-type') ?? undefined } : {}),
       });
+      await recordCopy(threadId, (await link(threadId))?.bot?.id ?? '', { name: uploaded.name, direction: 'grok-to-bb', projectPath: uploaded.path, sourceUrl: parsed.href, atMs: Date.now() });
       return {
         path: uploaded.path, name: uploaded.name, sizeBytes: uploaded.sizeBytes,
         ...(uploaded.mimeType ? { mimeType: uploaded.mimeType } : {}),

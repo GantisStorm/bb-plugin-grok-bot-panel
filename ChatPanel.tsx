@@ -247,7 +247,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         attachments:[...latest.attachments,{type:att.type,path:att.path,name:att.name,sizeBytes:att.sizeBytes,...(att.mimeType?{mimeType:att.mimeType}:{})}],
       }));
       await composer.submit();
-      notify('Sent the file to the BB thread.');
+      notify('Sent to the BB thread — BB keeps its own copy, Grok keeps the original.');
       setViewer(null);
     }catch(e){notify(errorText(e));}
   }
