@@ -226,7 +226,7 @@
 .gb-widget-options button:disabled { opacity:.4; cursor:default; }
 .gb-widget-note { color:#9a9a9a; font-size:11px; }
 
-.gb-insert { position:absolute;right:0;top:23px;padding:4px;color:#aaa;cursor:pointer;opacity:0;background:none;border:0; }
-.gb-insert svg { width:14px;height:14px; }
-.gb-insert:hover { color:#eee; }
+.gb-xcard footer svg,.gb-insert svg {width:13px;height:13px;}
+.gb-insert { position:absolute; top:2px;right:0; color:#aaa; padding:4px; opacity:0; cursor:pointer; }
+.gb-row:hover .gb-insert,.gb-row:focus-within .gb-insert { opacity:1; }
 @media(hover:none){.gb-insert{opacity:1;}}
