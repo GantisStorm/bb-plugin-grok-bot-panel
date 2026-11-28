@@ -212,6 +212,12 @@ export default function plugin(bb: BbPluginApi) {
       await bb.storage.kv.set(answersKey(threadId, botId), { ...saved, [entryId]: value });
       return { saved: true as const };
     },
+    async deleteAnswer({ threadId, botId, entryId }) {
+      const saved = (await bb.storage.kv.get<Record<string, string>>(answersKey(threadId, botId))) ?? {};
+      delete saved[entryId];
+      await bb.storage.kv.set(answersKey(threadId, botId), saved);
+      return { deleted: true as const };
+    },
     async respondWidget({ threadId, botId, entryId, value }, ctx) {
       const {hostId}=await bound(threadId,botId,ctx.experimental_signal);
       await host.call('respondWidget',{botId,entryId,value},{hostId,signal:ctx.experimental_signal});

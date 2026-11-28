@@ -19,6 +19,17 @@ The mark in `assets/` is the Grok logo, used to identify the app this panel talk
 - **Return matching replies to this BB thread**: **Ask each time** (default), **Always return**, or **Never return**. When enabled, each send includes the originating thread, a unique reference and the command `/opt/homebrew/bin/bb thread tell … --mode queue --message-file -`. Grok is instructed to run it on the connected Mac running BB, using Desktop’s local execution and its normal approvals. If unavailable, Grok should report the issue rather than try the cloud VM. The plugin does not grant access or verify that Grok posted the reply.
 - Use **Open message thread** beside a message for a rooted read. Recent search still covers at most 200 entries, not the full archive.
 
+## Screenshots
+
+Live panel rendering of the message types, attachments and widgets.
+
+| | |
+|---|---|
+| ![Conversation, markdown and attachments](screenshots/demo-messages.png) | ![Widgets, approval and X cards](screenshots/demo-widgets.png) |
+| ![Inline PDF preview](screenshots/demo-pdf.png) | ![Answered widget with the pick locked](screenshots/demo-widget-answered.png) |
+
+![Composer](screenshots/demo-composer.png)
+
 ## Setup
 
 Select the enrolled machine under **Grok Bot Panel → Grok Bot machine ID**. No token or gateway URL is configured in BB. The host plugin reuses the signed-in Grok Bot Desktop session on that Mac exactly as the patched `gbot` did: it reads the app's saved gateway descriptor or account token, asks the app's backend for a gateway route, and sends through the app's own backend. The token is decrypted in memory on that Mac and is never sent to the BB server, stored by the plugin, or logged.
