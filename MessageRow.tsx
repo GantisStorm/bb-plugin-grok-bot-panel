@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { markdownHtml } from './local/markdown';
 import { Icon } from './components/ui/icon';
+import { CopyGlyph, ExternalGlyph } from './components/ui/glyphs';
 import type { Card, Message } from './contract';
 
 const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
@@ -43,7 +44,7 @@ function XCard({card,openImage}:{card:Card;openImage?:(src:string,alt:string|und
   return <article className="gb-xcard" aria-label={card.kind==='post'?`Post by @${author.username}`:`X profile of @${author.username}`}>
     <a className="gb-byline" href={url} target="_blank" rel="noopener noreferrer">
       {author.avatarUrl&&!noAvatar?<img src={author.avatarUrl} alt="" referrerPolicy="no-referrer" onError={()=>hideAvatar(true)}/>:<span className="gb-monogram" aria-hidden="true">{author.name.slice(0,1)}</span>}
-      <span className="gb-author"><strong>{author.name}</strong><small>@{author.username}{card.kind==='post'&&card.createdAtMs!=null&&<> · <time dateTime={new Date(card.createdAtMs).toISOString()}>{age(card.createdAtMs)}</time></>}</small></span><Icon name="ExternalLink" className="gb-open"/>
+      <span className="gb-author"><strong>{author.name}</strong><small>@{author.username}{card.kind==='post'&&card.createdAtMs!=null&&<> · <time dateTime={new Date(card.createdAtMs).toISOString()}>{age(card.createdAtMs)}</time></>}</small></span><ExternalGlyph className="gb-open"/>
     </a>
     <p>{card.kind==='post'?card.text:card.bio}</p>
     {card.kind==='post'&&card.quoted&&<article className="gb-quote" aria-label={`Quoted post by @${card.quoted.author.username}`}>
@@ -121,6 +122,6 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire
         {[...counts.entries()].map(([emoji,{n,by}])=><span key={emoji} className="gb-reaction" title={[...by].join(', ')||undefined}>{emoji}{n>1?<small>{n}</small>:null}</span>)}
       </div>;
     })()}
-    {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><Icon name="Copy"/></button>}
+    {m.role==='bot'&&m.text&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><CopyGlyph/></button>}
   </div>;
 }

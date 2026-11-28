@@ -5,6 +5,7 @@ import { Button } from './components/ui/button';
 import type { Activity, Bot, Message, rpcContract, Usage } from './contract';
 import { MessageRow } from './MessageRow';
 import { Icon } from './components/ui/icon';
+import { PlusGlyph, RefreshGlyph, SearchGlyph, SendGlyph } from './components/ui/glyphs';
 import './conversation.css';
 
 export const tab = { id: 'conversation', context: { kind: 'thread' }, availability: 'fixed', experimental_target: {
@@ -120,8 +121,8 @@ function LinkedPanel({threadId}: {threadId: string}) {
         </button>
       </div>
       <div className="gb-tools">
-        <button type="button" className="gb-tool" aria-label="Find in recent messages" title="Find in recent messages" aria-expanded={searching} onClick={()=>setSearch(searching?null:'')}><Icon name="Search"/></button>
-        <button type="button" className="gb-tool" aria-label="Refresh messages" title="Refresh messages" onClick={()=>setPulse(n=>n+1)}><Icon name="RotateCcw"/></button>
+        <button type="button" className="gb-tool" aria-label="Find in recent messages" title="Find in recent messages" aria-expanded={searching} onClick={()=>setSearch(searching?null:'')}><SearchGlyph/></button>
+        <button type="button" className="gb-tool" aria-label="Refresh messages" title="Refresh messages" onClick={()=>setPulse(n=>n+1)}><RefreshGlyph/></button>
       {usage && <div className="gb-usewrap" ref={usageBox}>
         <button type="button" className={usage.blocked||usage.percent>=90?'gb-usage gb-hot':'gb-usage'} aria-expanded={usageOpen} aria-label="Grok Bot usage details" onClick={()=>setUsageOpen(o=>!o)}>
           {usage.blocked?'No usage':`${usage.percent<10?Math.round(usage.percent*10)/10:Math.round(usage.percent)}%`}<span className="gb-usage-word">{usage.blocked?'':' used'}</span>
@@ -375,10 +376,10 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <button type="button" onClick={()=>dropFile(item.id)} aria-label={`Remove ${item.name}`}>×</button>
       </span>)}</div>}
       <div className="gb-bar">
-        <button type="button" className="gb-attach-btn" title="Attach images or files" aria-label="Attach images or files" disabled={sending||changing} onClick={()=>fileInput.current?.click()}><Icon name="Plus"/></button>
+        <button type="button" className="gb-attach-btn" title="Attach images or files" aria-label="Attach images or files" disabled={sending||changing} onClick={()=>fileInput.current?.click()}><PlusGlyph/></button>
         <input ref={fileInput} type="file" multiple hidden onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/>
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
-        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="Sent" fallback="ArrowUp"/></button>
+        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><SendGlyph/></button>
       </div>
     </form>
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
