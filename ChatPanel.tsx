@@ -362,6 +362,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         {viewer.src?<div className="gb-viewer-media">{viewer.name&&<strong>{viewer.name}</strong>}<img src={viewer.src} alt={viewer.alt??viewer.name??''}/>{viewer.alt&&<p>{viewer.alt}</p>}</div>
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
+            {/\.pdf$/i.test(viewer.file.name)&&viewer.file.href
+              ? <iframe className="gb-viewer-pdf" src={viewer.file.href} title={viewer.file.name}/>
+              : null}
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
