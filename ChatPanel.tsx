@@ -217,8 +217,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     try{
       if(current.text){
         composer.insert(current.text,{at:'end',block:true});
-        await composer.submit();
-        notify('Sent to the BB thread.');
+        notify('Added to the BB draft. Not sent.');
         setViewer(null);
         return;
       }
@@ -232,8 +231,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         ...latest,
         attachments:[...latest.attachments,{type:att.type,path:att.path,name:att.name,sizeBytes:att.sizeBytes,...(att.mimeType?{mimeType:att.mimeType}:{})}],
       }));
-      await composer.submit();
-      notify('Sent to the BB thread — BB keeps its own copy, Grok keeps the original.');
+      notify('Added to the BB draft — BB keeps its own copy, Grok keeps the original. Not sent.');
       setViewer(null);
     }catch(e){notify(errorText(e));}
   }
@@ -447,7 +445,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           </div>
           :<div className="gb-md gb-viewer-message" dangerouslySetInnerHTML={{__html:markdownHtml(viewer.text ?? '')}}/>}
         <div className="gb-viewer-bar">
-          {(viewer.text||viewer.file||viewer.src)&&<button type="button" className="gb-viewer-send" onClick={()=>void sendViewerToDraft()}>Send to BB thread</button>}
+          {(viewer.text||viewer.file||viewer.src)&&<button type="button" className="gb-viewer-send" onClick={()=>void sendViewerToDraft()}>Add to BB draft</button>}
           {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
