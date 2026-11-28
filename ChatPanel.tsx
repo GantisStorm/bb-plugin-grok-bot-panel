@@ -146,7 +146,8 @@ function LinkedPanel({threadId}: {threadId: string}) {
         <div className="gb-cards" ref={rail}>
           {roster.map(b=><button key={b.id} type="button" className="gb-card" aria-pressed={bot?.id===b.id} disabled={busy} onClick={()=>void attach(b.id)}>
             <Avatar bot={b} size={24}/>
-            <span><strong>{b.name}</strong>{b.title?<small>{b.title}</small>:null}</span>
+            <span className="gb-card-body"><strong>{b.name}</strong>{b.title?<small>{b.title}</small>:null}</span>
+            {b.running?<span className="gb-card-dot gb-card-run" title="Running" aria-label="Running"/>:b.unread?<span className="gb-card-dot" title="Unread" aria-label="Unread"/>:null}
           </button>)}
         </div>
         <button type="button" className="gb-nudge gb-next" aria-label="More Bots" disabled={!edges.end} onClick={()=>nudge(1)}><Icon name="ChevronRight"/></button>

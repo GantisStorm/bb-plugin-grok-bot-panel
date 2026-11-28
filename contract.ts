@@ -6,6 +6,8 @@ const bot = z.object({
   id: botId, name: z.string(), kind: z.literal('bot'),
   title: z.string().max(200).optional(),
   avatarColor: z.string().max(32).optional(),
+  unread: z.boolean().optional(),
+  running: z.boolean().optional(),
 });
 const activity = z.enum(['thinking','working','typing','needs-input']).nullable();
 export type Activity = z.infer<typeof activity>;
@@ -36,6 +38,7 @@ const message = z.object({
   id: z.string(), author: z.string(), role: z.enum(['user', 'bot', 'other']), text: z.string(),
   cards: z.array(cardSchema).optional(), cardsStart: z.number().int().nonnegative().optional(),
   image: z.object({ url: z.string(), alt: z.string() }).optional(),
+  reactions: z.array(z.object({ emoji: z.string().min(1).max(16), by: z.string().max(120) }).strict()).max(20).optional(),
   attachment: z.object({ name: z.string().min(1).max(200), kind: z.enum(['image','video','audio','file']), alt: z.string().max(1000).optional(), url: z.string().max(4096).optional(), contentType: z.string().max(200).optional(), path: z.string().max(2048).optional(), expiresAtMs: z.number().int().nonnegative().optional() }).strict().optional(),
   approval: approval.optional(),
 });

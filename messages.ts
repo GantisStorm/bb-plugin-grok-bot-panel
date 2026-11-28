@@ -5,6 +5,7 @@ import { entryText } from './third-party/grok-bot-cli/entry-text';
 
 const name = z.object({ name: z.string().optional() }).nullish();
 const entry = z.object({ id: z.string(), kind: z.string().optional(), role: z.string().optional(), author: name, fromAgent: name, fromUser: name,
+  reactions: z.array(z.object({ emoji: z.string(), by: z.string() })).optional(),
   file_path: z.string().optional(), file_name: z.string().optional(), width: z.number().optional(), height: z.number().optional(),
   requestId: z.string().min(1).max(1024).nullish(), content: z.unknown().optional(), text: z.unknown().optional(), prompt: z.unknown().optional(), message: z.unknown().optional(), preview: z.string().optional() });
 const payload = z.object({ target: z.object({ name: z.string() }), transcript: z.object({ entries: z.array(z.unknown()) }) });
@@ -71,7 +72,11 @@ export function messages(value: unknown): Message[] {
     const rich = richContent(nested, text);
     const attachment = rich.image ? undefined : attachmentOf(nested);
     if (!text.trim() && !rich.cards?.length && !rich.image && !attachment) continue;
-    out.push({ id: e.id, role, ...(e.requestId ? {requestId:e.requestId} : {}), author: e.fromAgent?.name || e.fromUser?.name || e.author?.name || (role === 'bot' ? botName : 'You'), text, ...rich, ...(attachment ? {attachment} : {}) });
+    const reactions = (e.reactions ?? [])
+      .filter(r => typeof r.emoji === 'string' && r.emoji.trim().length > 0 && r.emoji.length <= 16)
+      .slice(0, 20)
+      .map(r => ({ emoji: r.emoji, by: String(r.by ?? '').slice(0, 120) }));
+    out.push({ id: e.id, role, ...(e.requestId ? {requestId:e.requestId} : {}), ...(reactions.length ? { reactions } : {}), author: e.fromAgent?.name || e.fromUser?.name || e.author?.name || (role === 'bot' ? botName : 'You'), text, ...rich, ...(attachment ? {attachment} : {}) });
   }
   return out;
 }

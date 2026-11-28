@@ -274,6 +274,8 @@ async function gatewayCall(session: Session, method: string, body: object = {}, 
 type Record_ = {
   id: string; name: string; title: string; isGroup: boolean; activity: Activity;
   avatarColor?: string;
+  unread?: boolean;
+  running?: boolean;
 };
 
 
@@ -291,6 +293,8 @@ function asRecord(agent: Record<string, any> | null | undefined): Record_ | null
       : (agent.isRunningTurn ?? agent.isRunning) === true ? 'working' : null,
     isGroup: agent.isGroup === true || (agent.isGroup == null && Array.isArray(memberIds) && memberIds.length > 0),
     ...(typeof agent.avatarColor === 'string' && agent.avatarColor ? { avatarColor: agent.avatarColor.slice(0, 32) } : {}),
+    ...(agent.hasUnread === true || Number(agent.unreadCount ?? 0) > 0 ? { unread: true } : {}),
+    ...(agent.isRunning === true || agent.isRunningTurn === true ? { running: true } : {}),
   };
 }
 
@@ -363,8 +367,13 @@ function serverRecord(agent: Record<string, any>): Record_ | null {
 
 function mergeRoster(box: Record_[], server: Record<string, any>[], deleted = new Set<string>()): Record_[] {
   const known = new Set(server.map((agent) => agent.agentId));
+  const boxById = new Map(box.map((r) => [r.id, r]));
   return [
-    ...server.map(serverRecord).filter((r): r is Record_ => Boolean(r && r.id)),
+    // The gateway record carries live unread/running state the backend list does not.
+    ...server.map(serverRecord).filter((r): r is Record_ => Boolean(r && r.id)).map((r) => {
+      const live = boxById.get(r.id);
+      return live ? { ...r, ...(live.unread ? { unread: true } : {}), ...(live.running ? { running: true } : {}) } : r;
+    }),
     ...box.filter((r) => !known.has(r.id) && !deleted.has(r.id)),
   ];
 }
@@ -394,6 +403,8 @@ export async function bots(session: Session, signal?: AbortSignal): Promise<Bot[
       id: record.id, name: record.name, kind: 'bot',
       ...(record.title ? { title: record.title } : {}),
       ...(record.avatarColor ? { avatarColor: record.avatarColor } : {}),
+      ...(record.unread ? { unread: true } : {}),
+      ...(record.running ? { running: true } : {}),
     });
   }
   return out;
@@ -605,6 +616,11 @@ export async function send(session: Session, botId: string, prompt: string, sign
     return { delivery: 'unknown' };
   }
   if((data?.agentId!=null && data.agentId!==target.id) || data?.accepted===false)return {delivery:'unknown'};
+  // Ask the app's own acceptance endpoint; a refusal must not surface as accepted.
+  try {
+    const acceptance = await gatewayCall(session, 'promptAcceptanceStatus', { accountSlot: '', agentId: target.id, clientNonce }, { signal });
+    if (typeof acceptance?.outcome === 'string' && /refus|reject|block/i.test(acceptance.outcome)) return { delivery: 'unknown' };
+  } catch { /* the send succeeded; acceptance stays best-effort */ }
   if(typeof data?.messageId==='string' && data.messageId.length>0 && data.messageId.length<=1024)return {delivery:'accepted',messageId:data.messageId};
   return {delivery:data?.accepted===true?'accepted':'unknown'};
 }
