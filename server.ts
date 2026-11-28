@@ -245,6 +245,27 @@ export default function plugin(bb: BbPluginApi) {
       const { hostId } = await configured();
       return host.call('uploadChunk', { uploadId, base64 }, { hostId, signal: ctx.experimental_signal });
     },
+    async attachFile({ threadId, url, name, mimeType }, ctx) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('That link is not readable.');
+      if (!/^agent-stores\.s3\.[a-z0-9-]+\.amazonaws\.com$/.test(parsed.hostname)) throw Error('That link is not readable.');
+      const res = await fetch(parsed.href, { redirect: 'error', signal: ctx.experimental_signal });
+      if (!res.ok) throw Error(`Could not read that file (${res.status}).`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > 50 * 1024 * 1024) throw Error('That file is too large to attach.');
+      const thread = await bb.sdk.threads.get({ threadId });
+      const uploaded = await bb.sdk.projects.attachments.upload({
+        projectId: thread.projectId,
+        clientFile: bytes,
+        filename: name,
+        ...(mimeType ?? res.headers.get('content-type') ? { mimeType: mimeType ?? res.headers.get('content-type') ?? undefined } : {}),
+      });
+      return {
+        path: uploaded.path, name: uploaded.name, sizeBytes: uploaded.sizeBytes,
+        ...(uploaded.mimeType ? { mimeType: uploaded.mimeType } : {}),
+        type: uploaded.type,
+      };
+    },
     async readText({ url, name }, ctx) {
       const { hostId } = await configured();
       return host.call('readUrl', { url, ...(name ? { name } : {}) }, { hostId, signal: ctx.experimental_signal });

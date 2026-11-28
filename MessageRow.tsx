@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { markdownHtml } from './local/markdown';
 import { Icon } from './components/ui/icon';
 import type { Card, Message } from './contract';
 
@@ -96,9 +97,13 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire
   if (m.approval) return <ApprovalCard m={m} decide={decide}/>;
   const visible = m.image && m.text === m.image.url ? '' : m.text.slice(0,m.cardsStart).trimEnd();
   return <div className={`gb-row gb-${m.role}`}>
-    {visible&&<div className="gb-bubble gb-bubble-open" role="button" tabIndex={0} title="Open message"
-      onClick={e=>{if((e.target as HTMLElement).closest('a'))return;if((window.getSelection()?.toString()??'').trim())return;openText?.(visible);}}
-      onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}}>{linkedText(visible)}</div>}
+    {visible&&(m.role==='bot'
+      ? <div className="gb-bubble gb-bubble-open gb-md" role="button" tabIndex={0} title="Open message"
+          onClick={e=>{if((e.target as HTMLElement).closest('a'))return;if((window.getSelection()?.toString()??'').trim())return;openText?.(visible);}}
+          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}} dangerouslySetInnerHTML={{__html:markdownHtml(visible)}}/>
+      : <div className="gb-bubble gb-bubble-open" role="button" tabIndex={0} title="Open message"
+          onClick={e=>{if((e.target as HTMLElement).closest('a'))return;if((window.getSelection()?.toString()??'').trim())return;openText?.(visible);}}
+          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openText?.(visible);}}}>{linkedText(visible)}</div>)}
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c} openImage={openImage}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} alt={m.image.alt} onOpen={openImage?((src,alt)=>openImage(src,alt,alt)):undefined}/>}
     {m.attachment&&<Media a={m.attachment} openFile={openFile} openImage={openImage} onExpire={onExpire}/>}

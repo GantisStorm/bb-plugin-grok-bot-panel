@@ -187,6 +187,30 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [waitingSince,setWaitingSince]=useState<number|null>(null);
   const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{ if(waitingSince===null)return; const timer=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(timer); },[waitingSince]);
+  async function sendViewerToDraft(){
+    const current=viewer;
+    if(!current)return;
+    try{
+      if(current.text){
+        composer.insert(current.text,{at:'end',block:true});
+        notify('Inserted into the BB draft. Not sent.');
+        setViewer(null);
+        return;
+      }
+      const href=current.file?.href ?? current.src;
+      const name=current.file?.name ?? current.name ?? 'attachment';
+      if(!href)return;
+      const lower=name.toLowerCase();
+      const mimeType=/\.(png)$/.test(lower)?'image/png':/\.(jpe?g)$/.test(lower)?'image/jpeg':/\.gif$/.test(lower)?'image/gif':/\.webp$/.test(lower)?'image/webp':undefined;
+      const att=await rpc.call('attachFile',{threadId,url:href,name,...(mimeType?{mimeType}:{})});
+      composer.replace(latest=>({
+        ...latest,
+        attachments:[...latest.attachments,{type:att.type,path:att.path,name:att.name,sizeBytes:att.sizeBytes,...(att.mimeType?{mimeType:att.mimeType}:{})}],
+      }));
+      notify('Added to the BB draft. Not sent.');
+      setViewer(null);
+    }catch(e){notify(errorText(e));}
+  }
   function edit(s:string){ if(s)drafts.set(key,s);else drafts.delete(key); setDraft(s); }
   useEffect(()=>{
     const element=scroll.current;
@@ -354,7 +378,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         <button type="button" className="gb-attach-btn" title="Attach images or files" aria-label="Attach images or files" disabled={sending||changing} onClick={()=>fileInput.current?.click()}><Icon name="Plus"/></button>
         <input ref={fileInput} type="file" multiple hidden onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/>
         <textarea aria-label={`Message ${bot.name}`} placeholder={`Message ${bot.name}`} rows={1} value={draft} disabled={sending||changing} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send();}}}/>
-        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="ArrowUp"/></button>
+        <button className="gb-send" title="Send to Bot" aria-label="Send to Bot" disabled={changing||sending||!draft.trim()||draft.length>16000||staged.some(item=>item.state==='uploading')} type="submit"><Icon name="Send"/></button>
       </div>
     </form>
     {viewer&&createPortal(<div className="gb-viewer" role="dialog" aria-modal="true" data-bb-plugin="grok-bot-panel" aria-label={viewer.src?viewer.alt??'Image':viewer.file?viewer.file.name:'Message'} onClick={()=>setViewer(null)}>
@@ -375,6 +399,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
           </div>
           :<p>{viewer.text}</p>}
         <div className="gb-viewer-bar">
+          {(viewer.text||viewer.file||viewer.src)&&<button type="button" className="gb-viewer-send" onClick={()=>void sendViewerToDraft()}>Send to BB thread</button>}
           {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
           <button type="button" onClick={()=>setViewer(null)}>Close</button>
         </div>
