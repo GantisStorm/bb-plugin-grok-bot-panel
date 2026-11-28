@@ -26,7 +26,8 @@ Live panel rendering of the message types, attachments and widgets.
 | | |
 |---|---|
 | ![Conversation, markdown and attachments](screenshots/demo-messages.png) | ![Widgets, approval and X cards](screenshots/demo-widgets.png) |
-| ![Inline PDF preview](screenshots/demo-pdf.png) | ![Answered widget with the pick locked](screenshots/demo-widget-answered.png) |
+| ![Inline PDF preview](screenshots/demo-pdf.png) | ![PowerPoint slides rendered as pages](screenshots/demo-deck.png) |
+| ![CSV rendered as a table](screenshots/demo-csv.png) | ![Answered widget with the pick locked](screenshots/demo-widget-answered.png) |
 
 ![Composer](screenshots/demo-composer.png)
 

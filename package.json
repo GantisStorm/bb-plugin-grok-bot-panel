@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-grok-bot-panel",
-  "version": "0.7.47",
+  "version": "0.7.48",
   "type": "module",
   "files": [
     "dist/*.js",
@@ -20,7 +20,7 @@
   },
   "bb": {
     "name": "Grok Bot Panel",
-    "description": "Chat with a linked Grok Bot beside a BB thread, search recent messages, and share drafts between the two.",
+    "description": "Chat with a Grok Bot beside a BB thread: inline previews for images, video, audio, PDF, Office and CSV files, choice widgets, approvals, and file copies kept in both stores.",
     "branding": {
       "icon": "./assets/grok-bot.svg",
       "logo": {
@@ -88,12 +88,12 @@
       "file-viewers-and-editors"
     ],
     "screenshots": [
-      "./screenshots/chat.png",
       "./screenshots/demo-messages.png",
       "./screenshots/demo-widgets.png",
       "./screenshots/demo-pdf.png",
-      "./screenshots/demo-widget-answered.png",
-      "./screenshots/attachments.png"
+      "./screenshots/demo-deck.png",
+      "./screenshots/demo-csv.png",
+      "./screenshots/demo-widget-answered.png"
     ]
   }
 }
