@@ -6,6 +6,7 @@ import type { Activity, Bot, Message, rpcContract, Usage } from './contract';
 import { MessageRow } from './MessageRow';
 import { Icon } from './components/ui/icon';
 import { PdfView } from './local/pdf-view';
+import { Spinner } from './local/spinner';
 import { deriveAnswers } from './local/answers';
 import { parseDelimited } from './local/csv';
 import { PlusGlyph, RefreshGlyph, SearchGlyph, SendGlyph } from './components/ui/glyphs';
@@ -142,9 +143,9 @@ function LinkedPanel({threadId}: {threadId: string}) {
       </div>
     </header>
     {error && <div role="alert" className="gb-alert">{error} <Button size="sm" variant="outline" disabled={busy} onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
-    {bot===undefined && !error && <p className="gb-notice" role="status">Loading link…</p>}
+    {bot===undefined && !error && <p className="gb-notice"><Spinner label="Loading link…"/></p>}
     {picker && <div className="gb-picker" role="group" aria-label="Choose a Grok Bot" ref={pickerBox}>
-      {roster===null && !error && <p className="gb-notice" role="status">Loading Bots…</p>}
+      {roster===null && !error && <p className="gb-notice"><Spinner label="Loading Bots…"/></p>}
       {roster?.length===0 && <p className="gb-notice">No Bots found on this account.</p>}
       {!!roster?.length && <div className="gb-rail">
         <button type="button" className="gb-nudge gb-prev" aria-label="Earlier Bots" disabled={!edges.start} onClick={()=>nudge(-1)}><Icon name="ChevronLeft"/></button>
@@ -402,7 +403,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     {loadError&&<div role="alert">{loadError} <Button size="sm" variant="outline" onClick={()=>refresh(n=>n+1)}>Retry</Button></div>}
     <div ref={scroll} onScroll={e=>{const d=e.currentTarget;atEnd.current=d.scrollHeight-d.clientHeight-d.scrollTop<40;}} className="gb-feed" aria-label="Recent messages"><div className="gb-flow">
       {visibleRows?.map(m=><MessageRow key={m.id} m={m} decide={decideApproval} onWidget={(entryId,value)=>{void rpc.call('setAnswer',{threadId,botId:bot.id,entryId,value}).catch(()=>{});setAnswers(prev=>{const next={...prev,[entryId]:value};try{localStorage.setItem(answersKey,JSON.stringify(next));}catch{}return next;});void rpc.call('respondWidget',{threadId,botId:bot.id,entryId,value}).then(()=>{notify('Answer sent.');refresh(n=>n+1);}).catch(e=>notify(`Marked here, but BB could not deliver it: ${errorText(e)}`));}} answer={answers[m.id] ?? derivedAnswers[m.id]} openText={text=>setViewer({text})} openImage={(src,alt,name)=>setViewer({src,alt,name})} openFile={(name,alt,href)=>setViewer({file:{name,...(alt?{alt}:{}),...(href?{href}:{})}})} onExpire={()=>refresh(n=>n+1)} insert={text=>{composer.insert(text,{at:'end',block:true});notify('Inserted into the BB draft. Not sent.');}}/>)}
-      {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):'Loading messages…'}</p>}
+      {!visibleRows?.length&&!loadError&&<p className="gb-notice">{rows?(needle?'No matches in recent messages.':'No recent messages.'):<Spinner label="Loading messages…"/>}</p>}
       {!loadError&&!searching&&<div role="status" className="gb-activity">{activity?activityLabel[activity]:waitingSince!==null?`Waiting for Grok Bot · ${Math.floor(Math.max(0,now-waitingSince)/60000)}:${String(Math.floor(Math.max(0,now-waitingSince)/1000)%60).padStart(2,'0')}`:''}</div>}
     </div></div>
     {picked&&<div className="rounded-md border border-border p-2"><p className="font-medium">Selected BB text</p><p className="max-h-16 overflow-auto whitespace-pre-wrap break-words">{picked.target}</p><Button disabled={sending||changing} variant="outline" size="sm" onClick={()=>{edit(draft?`${draft}\n\n${picked.target}`:picked.target);picked.clear();}}>Add to Grok draft</Button> <Button variant="ghost" size="sm" onClick={()=>picked.clear()}>Dismiss</Button></div>}
@@ -425,10 +426,10 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         {viewer.src?<div className="gb-viewer-media">{viewer.name&&<strong>{viewer.name}</strong>}<img src={viewer.src} alt={viewer.alt??viewer.name??''}/>{viewer.alt&&<p>{viewer.alt}</p>}</div>
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
-            {pdfLoading&&<p className="gb-viewer-note">Preparing the preview…</p>}
+            {pdfLoading&&<p className="gb-viewer-note"><Spinner label="Preparing the preview…"/></p>}
             {pdfBytes&&<PdfView bytes={pdfBytes} name={viewer.file.name}/>}
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
-            {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
+            {fileBody?.loading&&<p className="gb-viewer-note"><Spinner label="Loading preview…"/></p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
             {fileBody?.html&&fileBody.format&&fileBody.format!=='text'
               ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>

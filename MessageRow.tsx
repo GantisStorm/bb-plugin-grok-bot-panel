@@ -27,8 +27,12 @@ function linkedText(text: string) {
 }
 function Photo({url,alt,onOpen}:{url:string;alt:string;onOpen?:(src:string,alt:string)=>void}) {
   const [failed,setFailed] = useState(false);
-  return <button type="button" className="gb-photo" title={alt} aria-label={alt} onClick={()=>{if(!failed)onOpen?.(url,alt);}} disabled={!onOpen}>
-    {failed ? 'Image unavailable' : <img src={url} alt={alt} referrerPolicy="no-referrer" onError={()=>setFailed(true)} />}
+  const [loaded,setLoaded] = useState(false);
+  return <button type="button" className={`gb-photo${loaded||failed?'':' gb-photo-loading'}`} title={alt} aria-label={alt} onClick={()=>{if(!failed)onOpen?.(url,alt);}} disabled={!onOpen}>
+    {failed ? 'Image unavailable' : <>
+      {!loaded&&<span className="gb-photo-shimmer" aria-hidden="true"/>}
+      <img src={url} alt={alt} referrerPolicy="no-referrer" onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)} />
+    </>}
   </button>;
 }
 const metrics = [
