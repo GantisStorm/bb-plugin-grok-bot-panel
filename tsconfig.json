@@ -19,7 +19,8 @@
     },
     "noEmit": true,
     "skipLibCheck": false,
-    "allowJs": true
+    "allowJs": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "server.ts",
