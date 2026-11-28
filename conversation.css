@@ -167,7 +167,7 @@
 
 .gb-bubble-open { cursor:zoom-in; }
 .gb-viewer { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; padding:24px; background:rgba(6,6,7,.72); backdrop-filter:blur(6px); }
-.gb-viewer-inner { display:flex; flex-direction:column; gap:12px; width:min(94vw,1200px); max-height:90vh; overflow:auto; padding:18px 20px; border-radius:14px; border:1px solid #3a3a3a; background:#161616; box-shadow:0 24px 60px rgba(0,0,0,.55); }
+.gb-viewer-inner { display:flex; flex-direction:column; gap:12px; box-sizing:border-box; width:min(92vw,1200px); max-height:90vh; overflow:auto; padding:18px 20px; border-radius:14px; border:1px solid #3a3a3a; background:#161616; box-shadow:0 24px 60px rgba(0,0,0,.55); }
 .gb-viewer-media { display:flex;flex-direction:column;gap:6px;min-width:0; }
 .gb-viewer-media strong { font-size:13px;color:#e8e8e8;overflow-wrap:anywhere; }
 .gb-viewer-file { display:flex;flex-direction:column;gap:6px;min-width:240px; }
