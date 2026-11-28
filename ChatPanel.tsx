@@ -177,7 +177,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const [sending,setSending]=useState(false),[notice,notify]=useState('');
   const viewerBox=useRef<HTMLDivElement>(null);
   const [viewer,setViewer]=useState<{text?:string;src?:string;alt?:string;name?:string;file?:{name:string;alt?:string;href?:string}}|null>(null);
-  const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string}|null>(null);
+  const [fileBody,setFileBody]=useState<{loading?:boolean;text?:string;truncated?:boolean;error?:string;format?:'text'|'markdown'|'docx';html?:string}|null>(null);
   const [staged,setStaged]=useState<{id:string;uploadId?:string;name:string;size:number;state:'uploading'|'ready'|'error';progress:number;error?:string}[]>([]);
   const fileInput=useRef<HTMLInputElement>(null);
   const cancelled=useRef(new Set<string>());
@@ -243,7 +243,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     let live=true;
     setFileBody({loading:true});
     rpc.call('readText',{threadId,url:file.href,name:file.name})
-      .then(result=>{if(live)setFileBody({text:result.text,truncated:result.truncated});})
+      .then(result=>{if(live)setFileBody({text:result.text,truncated:result.truncated,format:result.format,html:result.html});})
       .catch(e=>{if(live)setFileBody({error:errorText(e)});});
     return ()=>{live=false;};
   },[viewer?.file?.href]);
@@ -365,7 +365,9 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
-            {fileBody?.text!==undefined&&<pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>}
+            {fileBody?.html&&(fileBody.format==='markdown'||fileBody.format==='docx')
+              ?<div className={fileBody.format==='markdown'?'gb-doc gb-md':'gb-doc'} dangerouslySetInnerHTML={{__html:fileBody.html}}/>
+              :fileBody?.text!==undefined&&<pre className="gb-viewer-text">{fileBody.text||'(empty file)'}</pre>}
             {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
           </div>
           :<p>{viewer.text}</p>}

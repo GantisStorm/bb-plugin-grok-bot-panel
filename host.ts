@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { experimental_defineHostEntry } from '@get-bb/plugin-sdk';
 import { hostContract, type Bot } from './contract';
 import { connect, scopeOf, bots, entries, send, usage, respondApproval, uploadAttachment, attachmentReads, type Session } from './local/client';
-import { docxText } from './local/office';
+import { docxHtml, docxText } from './local/office';
+import { markdownHtml } from './local/markdown';
 import { messages } from './messages';
 import { grokBotActiveAccountKey, grokBotGatewayDescriptorPath } from './local/donor/app-session.js';
 
@@ -177,12 +178,13 @@ export default experimental_defineHostEntry({
       if (!res.ok) throw new Error(`Could not read that file (${res.status}).`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (/\.docx$/i.test(name ?? url)) {
-        try { return { text: docxText(bytes).slice(0, 400000), truncated: false }; }
+        try { return { text: docxText(bytes).slice(0, 400000), truncated: false, format: 'docx' as const, html: docxHtml(bytes).slice(0, 600000) }; }
         catch (error) { throw new Error(error instanceof Error ? error.message : 'That DOCX could not be read.'); }
       }
       const slice = bytes.subarray(0, limit);
       const text = new TextDecoder('utf-8', { fatal: false }).decode(slice).replace(/\u0000/g, '');
-      return { text, truncated: bytes.length > limit };
+      if (/\.(md|markdown)$/i.test(name ?? url)) return { text, truncated: bytes.length > limit, format: 'markdown' as const, html: markdownHtml(text).slice(0, 600000) };
+      return { text, truncated: bytes.length > limit, format: 'text' as const };
     },
     async uploadAbort({ uploadId }) {
       const staged = uploads.get(uploadId);

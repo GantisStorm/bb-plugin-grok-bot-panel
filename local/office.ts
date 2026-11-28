@@ -48,3 +48,49 @@ export function docxText(bytes: Uint8Array): string {
   }
   return paragraphs.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Word's own outline styles are common enough in generated documents; everything else
+// falls back to a paragraph with run-level bold and italic.
+export function docxHtml(bytes: Uint8Array): string {
+  const xml = entry(bytes, 'word/document.xml');
+  if (!xml) throw new Error('That DOCX has no document body.');
+  const source = new TextDecoder('utf-8', { fatal: false }).decode(xml);
+  const out: string[] = [];
+  let list: string[] = [];
+  const flushList = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
+  for (const chunk of source.split(/<w:p[ >]/).slice(1)) {
+    const style = /<w:pStyle w:val="([^"]+)"/.exec(chunk)?.[1] ?? '';
+    const isList = /<w:numPr\b/.test(chunk);
+    let body = '';
+    for (const run of chunk.split(/<w:r[ >]/).slice(1)) {
+      const bold = /<w:b\b(?![a-z])/.test(run);
+      const italic = /<w:i\b(?![a-z])/.test(run);
+      let text = '';
+      for (const match of run.matchAll(/<w:tab\/>|<w:br\/>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)) {
+        text += match[1] !== undefined ? match[1] : match[0].startsWith('<w:tab') ? '\t' : '\n';
+      }
+      if (!text) continue;
+      let piece = escapeHtml(text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
+      if (bold) piece = `<strong>${piece}</strong>`;
+      if (italic) piece = `<em>${piece}</em>`;
+      body += piece;
+    }
+    if (!body.trim()) continue;
+    const heading = /^(?:heading|Heading|Heading)\s*([1-6])$/.exec(style) ?? /^Heading([1-6])$/.exec(style);
+    // Generated documents often use a literal dash instead of a numbering definition.
+    const bulletPlain = /^(?:[-•*])\s+/.test(body.replace(/<[^>]+>/g, ''));
+    if (isList || bulletPlain) {
+      const item = bulletPlain ? body.replace(/<strong>|<\/strong>|<em>|<\/em>/g, '').replace(/^(?:[-•*])\s+/, '') : body;
+      list.push(`<li>${item}</li>`); continue;
+    }
+    flushList();
+    if (heading) out.push(`<h${heading[1]}>${body}</h${heading[1]}>`);
+    else if (/^Title$/.test(style)) out.push(`<h1>${body}</h1>`);
+    else out.push(`<p>${body}</p>`);
+  }
+  flushList();
+  return out.join('\n');
+}
