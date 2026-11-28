@@ -2,6 +2,13 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { hostContract, rpcContract, type Bot, type Message } from "./contract";
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
+import { promisify } from 'node:util';
+
+const runBinary = promisify(execFile);
 import {messages} from './messages';
 export {messages};
 
@@ -302,6 +309,26 @@ export default function plugin(bb: BbPluginApi) {
     async readText({ url, name }, ctx) {
       const { hostId } = await configured();
       return host.call('readUrl', { url, ...(name ? { name } : {}) }, { hostId, signal: ctx.experimental_signal });
+    },
+    async officePdf({ url }, ctx) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('That file cannot be previewed.');
+      const res = await fetch(parsed.href, { redirect: 'error', signal: ctx.experimental_signal });
+      if (!res.ok) throw Error(`Could not read that file (${res.status}).`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > 50 * 1024 * 1024) throw Error('That file is too large to preview.');
+      const ext = /\.(pptx?|docx?|odp|odt|rtf)$/i.exec(parsed.pathname)?.[1]?.toLowerCase() ?? 'pptx';
+      const dir = await mkdtemp(joinPath(tmpdir(), 'bb-office-'));
+      try {
+        const input = joinPath(dir, `input.${ext}`);
+        await writeFile(input, bytes);
+        const binary = process.platform === 'darwin' ? '/Applications/LibreOffice.app/Contents/MacOS/soffice' : 'soffice';
+        await runBinary(binary, ['--headless', '--norestore', '--nolockcheck', `-env:UserInstallation=file://${joinPath(dir, 'profile')}`, '--convert-to', 'pdf', '--outdir', dir, input], { timeout: 120000 });
+        const pdf = await readFile(joinPath(dir, 'input.pdf'));
+        return { base64: pdf.toString('base64'), contentType: 'application/pdf' };
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
     },
     async fileBytes({ url }, ctx) {
       const parsed = new URL(url);

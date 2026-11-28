@@ -184,6 +184,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
   const answersKey=`gb-answers:${threadId}:${bot.id}`;
   const [answers,setAnswers]=useState<Record<string,string>>(()=>{try{return JSON.parse(localStorage.getItem(answersKey)??'{}') as Record<string,string>;}catch{return {};}});
   const [pdfBytes,setPdfBytes]=useState<Uint8Array|null>(null);
+  const [pdfLoading,setPdfLoading]=useState(false);
   const derivedAnswers=useMemo(()=>deriveAnswers(rows,answers),[rows,answers]);
   // Keep a recovered answer once the confirmation scrolls out of the window.
   useEffect(()=>{
@@ -294,14 +295,19 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
-    setPdfBytes(null);
+    setPdfBytes(null);setPdfLoading(false);
     const file=viewer?.file;
-    if(!file?.href || !/\.pdf$/i.test(file.name))return;
+    if(!file?.href)return;
+    const pdf=/\.pdf$/i.test(file.name);
+    const office=/\.(pptx?|docx?|odp|odt)$/i.test(file.name);
+    if(!pdf && !office)return;
     let live=true;
     const decode=(b64:string)=>{const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes;};
-    rpc.call('fileBytes',{threadId,url:file.href})
-      .then(result=>{if(live)setPdfBytes(decode(result.base64));})
-      .catch(e=>{if(live)setFileBody({error:errorText(e)});});
+    // Office previews go through LibreOffice so slides keep their layout and images.
+    if(office)setPdfLoading(true);
+    const request = office ? rpc.call('officePdf',{threadId,url:file.href}) : rpc.call('fileBytes',{threadId,url:file.href});
+    request.then(result=>{if(!live)return;setPdfLoading(false);setPdfBytes(decode(result.base64));})
+      .catch(()=>{if(live)setPdfLoading(false);});
     return ()=>{live=false;};
   },[viewer?.file?.href]);
   useEffect(()=>{
@@ -419,11 +425,8 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
         {viewer.src?<div className="gb-viewer-media">{viewer.name&&<strong>{viewer.name}</strong>}<img src={viewer.src} alt={viewer.alt??viewer.name??''}/>{viewer.alt&&<p>{viewer.alt}</p>}</div>
           :viewer.file?<div className="gb-viewer-file">
             <strong>{viewer.file.name}</strong>
-            {/\.pdf$/i.test(viewer.file.name)&&viewer.file.href
-              ? pdfBytes
-                ? <PdfView bytes={pdfBytes} name={viewer.file.name}/>
-                : <p className="gb-viewer-note">Preparing the PDF preview…</p>
-              : null}
+            {pdfLoading&&<p className="gb-viewer-note">Preparing the preview…</p>}
+            {pdfBytes&&<PdfView bytes={pdfBytes} name={viewer.file.name}/>}
             {viewer.file.alt&&<p>{viewer.file.alt}</p>}
             {fileBody?.loading&&<p className="gb-viewer-note">Loading…</p>}
             {fileBody?.error&&<p className="gb-viewer-note">Preview unavailable · {fileBody.error}</p>}
