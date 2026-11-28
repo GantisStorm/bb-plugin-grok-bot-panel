@@ -157,7 +157,8 @@
   .gb-botbtn, .gb-detach { min-height: 36px; }
   .gb-detach { padding: 7px 14px; }
   .gb-approval-actions button { min-height: 36px; padding: 7px 12px; }
-  .gb-open-thread,   .gb-open-thread svg, }
+  .gb-open-thread, .gb-insert { opacity: 1; width: 32px; height: 32px; }
+  .gb-open-thread svg, .gb-insert svg { width: 16px; height: 16px; }
 
 .gb-bubble-open { cursor:zoom-in; }
 .gb-viewer { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; padding:24px; background:rgba(6,6,7,.72); backdrop-filter:blur(6px); }
