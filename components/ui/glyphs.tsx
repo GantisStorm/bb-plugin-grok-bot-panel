@@ -16,3 +16,5 @@ export const CopyGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><rect
 export const ExternalGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M14 4h6v6"/><path d="M20 4l-8 8"/><path d="M19 14v4.5A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5v-11A1.5 1.5 0 0 1 6.5 6H11"/></svg>;
 
 export const DraftGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M12 3v9"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>;
+
+export const ZapGlyph = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M13 2 4.5 13.5H11l-1 8.5L18.5 10.5H12Z"/></svg>;

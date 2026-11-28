@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { markdownHtml } from './local/markdown';
 import { Icon } from './components/ui/icon';
-import { DraftGlyph, ExternalGlyph } from './components/ui/glyphs';
+import { ExternalGlyph, ZapGlyph } from './components/ui/glyphs';
 import type { Card, Message } from './contract';
 
 const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
@@ -115,7 +115,7 @@ export function MessageRow({m,insert,decide,openText,openImage,openFile,onExpire
     {m.cards?.map((c,i)=><XCard key={c.kind==='post'?c.id:`${c.author.username}-${i}`} card={c} openImage={openImage}/>)}
     {m.image&&<Photo key={m.image.url} url={m.image.url} alt={m.image.alt} onOpen={openImage?((src,alt)=>openImage(src,alt,alt)):undefined}/>}
     {m.attachment&&<Media a={m.attachment} openFile={openFile} openImage={openImage} onExpire={onExpire}/>}
-    {m.role==='bot'&&m.text&&insert&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><DraftGlyph/></button>}
+    {m.role==='bot'&&m.text&&insert&&<button type="button" className="gb-insert" onClick={()=>insert(m.text)} title="Insert into BB draft" aria-label="Insert into BB draft"><ZapGlyph/></button>}
     {!!m.reactions?.length&&(()=>{
       const counts=new Map<string,{n:number;by:Set<string>}>();
       for(const r of m.reactions!){const hit=counts.get(r.emoji)??{n:0,by:new Set<string>()};hit.n++;if(r.by)hit.by.add(r.by);counts.set(r.emoji,hit);}
