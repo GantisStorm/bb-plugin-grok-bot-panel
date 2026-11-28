@@ -66,7 +66,7 @@ export const hostContract = defineRpcContract({
   uploadChunk: {input:z.object({uploadId:z.string().min(1).max(64),base64:z.string().min(1).max(1400000)}).strict(),output:z.object({received:z.number().int().nonnegative()}).strict()},
   uploadFinish: {input:z.object({uploadId:z.string().min(1).max(64)}).strict(),output:z.object({alias:z.string().min(1).max(4096),name:z.string().min(1).max(200)}).strict()},
   uploadAbort: {input:z.object({uploadId:z.string().min(1).max(64)}).strict(),output:z.object({aborted:z.literal(true)}).strict()},
-  readUrl: {input:z.object({url:z.string().url().max(4096)}).strict(),output:z.object({text:z.string().max(400000),truncated:z.boolean()}).strict()},
+  readUrl: {input:z.object({url:z.string().url().max(4096),name:z.string().max(200).optional()}).strict(),output:z.object({text:z.string().max(400000),truncated:z.boolean()}).strict()},
 });
 
 export const rpcContract = defineRpcContract({
@@ -80,5 +80,5 @@ export const rpcContract = defineRpcContract({
   uploadBegin: { input: thread.extend({ botId, name:z.string().min(1).max(200), sizeBytes:z.number().int().positive().max(50*1024*1024) }), output: z.object({uploadId:z.string().min(1).max(64)}) },
   uploadChunk: { input: thread.extend({ uploadId:z.string().min(1).max(64), base64:z.string().min(1).max(1400000) }), output: z.object({received:z.number().int().nonnegative()}) },
   uploadAbort: { input: thread.extend({ uploadId:z.string().min(1).max(64) }), output: z.object({aborted:z.literal(true)}) },
-  readText: { input: thread.extend({ url:z.string().url().max(4096) }), output: z.object({text:z.string(),truncated:z.boolean()}) },
+  readText: { input: thread.extend({ url:z.string().url().max(4096), name:z.string().max(200).optional() }), output: z.object({text:z.string(),truncated:z.boolean()}) },
 });

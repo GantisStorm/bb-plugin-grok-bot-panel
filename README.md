@@ -37,7 +37,7 @@ The server stores the host and Bot identity per thread, not message bodies. No r
 
 This reuses an interface Grok Bot Desktop does not document or support, so a Desktop update can break reads or sends until the port is updated. A refused send is reported, never retried. If the app is signed out or the selected account changed, reattach the Bot.
 
-Videos, audio and files the Bot attaches cannot be played here — they stay in Grok Bot's sandbox — so each renders as a named card. Clicking it opens a modal with the file's text when it is text-like, or its details otherwise; nothing is downloaded.
+Videos, audio and files the Bot attaches cannot be played here — they stay in Grok Bot's sandbox — so each renders as a named card. Clicking it opens a modal with the file's text when it is text-like or DOCX (body text only), or its details otherwise; nothing is downloaded.
 
 ## Attachments
 

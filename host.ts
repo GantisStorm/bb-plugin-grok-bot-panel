@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { experimental_defineHostEntry } from '@get-bb/plugin-sdk';
 import { hostContract, type Bot } from './contract';
 import { connect, scopeOf, bots, entries, send, usage, respondApproval, uploadAttachment, attachmentReads, type Session } from './local/client';
+import { docxText } from './local/office';
 import { messages } from './messages';
 import { grokBotActiveAccountKey, grokBotGatewayDescriptorPath } from './local/donor/app-session.js';
 
@@ -166,7 +167,7 @@ export default experimental_defineHostEntry({
       }
     },
     // The viewer needs text bodies without a browser CORS dance; only the asset store is allowed.
-    async readUrl({ url }, { signal }) {
+    async readUrl({ url, name }, { signal }) {
       let parsed: URL;
       try { parsed = new URL(url); } catch { throw new Error('That link is not readable.'); }
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('That link is not readable.');
@@ -175,6 +176,10 @@ export default experimental_defineHostEntry({
       const res = await fetch(parsed.href, { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), headers: { Range: `bytes=0-${limit}` } });
       if (!res.ok) throw new Error(`Could not read that file (${res.status}).`);
       const bytes = new Uint8Array(await res.arrayBuffer());
+      if (/\.docx$/i.test(name ?? url)) {
+        try { return { text: docxText(bytes).slice(0, 400000), truncated: false }; }
+        catch (error) { throw new Error(error instanceof Error ? error.message : 'That DOCX could not be read.'); }
+      }
       const slice = bytes.subarray(0, limit);
       const text = new TextDecoder('utf-8', { fatal: false }).decode(slice).replace(/\u0000/g, '');
       return { text, truncated: bytes.length > limit };

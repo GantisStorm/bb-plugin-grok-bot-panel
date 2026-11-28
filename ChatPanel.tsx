@@ -11,6 +11,7 @@ export const tab = { id: 'conversation', context: { kind: 'thread' }, availabili
   validate(v: unknown): v is string { return typeof v === 'string' && !!v.trim(); },
 } } as const;
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Request failed. Refresh and try again.';
+const TEXT_PREVIEW = new Set(['txt','md','csv','tsv','json','jsonl','log','yml','yaml','xml','html','css','js','ts','tsx','jsx','py','sh','sql','toml','ini','env','docx']);
 const drafts = new Map<string, string>(); // Window-only; never copy message bodies into BB metadata.
 
 const activityLabel = {thinking:'Thinking…', working:'Working…', typing:'Typing…', 'needs-input':'Needs your attention in Grok Bot'};
@@ -238,10 +239,10 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
     const file=viewer?.file;
     if(!file?.href)return;
     const ext=(file.name.split('.').pop()??'').toLowerCase();
-    if(!['txt','md','csv','tsv','json','jsonl','log','yml','yaml','xml','html','css','js','ts','tsx','jsx','py','sh','sql','toml','ini','env'].includes(ext))return;
+    if(!TEXT_PREVIEW.has(ext))return;
     let live=true;
     setFileBody({loading:true});
-    rpc.call('readText',{threadId,url:file.href})
+    rpc.call('readText',{threadId,url:file.href,name:file.name})
       .then(result=>{if(live)setFileBody({text:result.text,truncated:result.truncated});})
       .catch(e=>{if(live)setFileBody({error:errorText(e)});});
     return ()=>{live=false;};
