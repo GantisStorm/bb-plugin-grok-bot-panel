@@ -258,3 +258,5 @@
 .gb-md table.gb-md-table th { background:#242424; color:#eee; font-weight:600; }
 .gb-md table.gb-md-table tbody tr:last-child td { border-bottom:0; }
 .gb-md table.gb-md-table td { color:#dcdcdc; }
+
+.gb-viewer-message { max-width:900px; width:100%; font-size:13px; }

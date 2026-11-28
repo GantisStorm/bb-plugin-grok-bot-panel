@@ -7,6 +7,7 @@ import { MessageRow } from './MessageRow';
 import { Icon } from './components/ui/icon';
 import { PdfView } from './local/pdf-view';
 import { Spinner } from './local/spinner';
+import { markdownHtml } from './local/markdown';
 import { deriveAnswers } from './local/answers';
 import { parseDelimited } from './local/csv';
 import { PlusGlyph, RefreshGlyph, SearchGlyph, SendGlyph } from './components/ui/glyphs';
@@ -444,7 +445,7 @@ function Conversation({threadId,bot,changing,search,setSearch,pulse}:{threadId:s
                   : null}</>}
             {fileBody?.truncated&&<p className="gb-viewer-note">Showing the first 200 KB.</p>}
           </div>
-          :<p>{viewer.text}</p>}
+          :<div className="gb-md gb-viewer-message" dangerouslySetInnerHTML={{__html:markdownHtml(viewer.text ?? '')}}/>}
         <div className="gb-viewer-bar">
           {(viewer.text||viewer.file||viewer.src)&&<button type="button" className="gb-viewer-send" onClick={()=>void sendViewerToDraft()}>Send to BB thread</button>}
           {viewer.text&&<button type="button" onClick={()=>{void navigator.clipboard?.writeText(viewer.text??'');}}>Copy</button>}
